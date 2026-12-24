@@ -379,15 +379,17 @@ gl.register(parser => { parser.textureLoader = new THREE.TextureLoader(parser.op
 // each body is a binary glTF wrapped as base64 in JSON (public links don't serve .glb files)
 const loadBody = (url, onProgress) => new THREE.FileLoader().setResponseType('json').loadAsync(url, onProgress)
   .then(j => gl.parseAsync(Uint8Array.from(atob(j.glb), c => c.charCodeAt(0)).buffer, ''));
-const prog = (k, total) => e => { got[k] = e.loaded; $('load').textContent = `Loading players… ${(Object.values(got).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} of 32 MB`; };
+const prog = (k, total) => e => { got[k] = e.loaded; $('load').textContent = `Loading players… ${(Object.values(got).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} of 39 MB`; };
 // bodies: the two Mixamo characters as glTF JSON (textures and geometry embedded, so public links can load them);
 // motion.json: idle / walk / run / crouch clips from three.js's Xbot sample, rotations and hip height only
-const [motion, ch38, ch02, p150, strokeJson] = await Promise.all([
-  fetch('motion.json').then(r => r.json()), loadBody('ch38.json', prog('a')), loadBody('ch02.json', prog('b')), loadBody('p150.json', prog('c')),
+const [motion, ch38, p150, p151, p152, p153, strokeJson] = await Promise.all([
+  fetch('motion.json').then(r => r.json()), loadBody('ch38.json', prog('a')), loadBody('p150.json', prog('c')),
+  loadBody('p151.json', prog('d')), loadBody('p152.json', prog('e')), loadBody('p153.json', prog('f')),
   fetch('strokes.json').then(r => r.json()),
 ]);
-const models = { ch38: ch38.scene, ch02: ch02.scene, p150: p150.scene };
-p150.scene.getObjectByName('mixamorigHips').parent.scale.setScalar(0.01); // its rig came from Mixamo without the cm→m scale the others carry // p150: built from a player photo, in his own kit and shoes
+// p150–p153: built from player photos, in their own kits and shoes; ch38 stays for the line judges
+const models = { ch38: ch38.scene, p150: p150.scene, p151: p151.scene, p152: p152.scene, p153: p153.scene };
+for (const g of [p150, p151, p152, p153]) g.scene.getObjectByName('mixamorigHips').parent.scale.setScalar(0.01); // these rigs came from Mixamo without the cm→m scale ch38 carries
 const xbotClips = motion.clips.map(j => THREE.AnimationClip.parse(j));
 // forehand, backhand, overhead cut from the tennis mocap; contact = seconds from clip start to ball strike
 const strokes = Object.fromEntries(strokeJson.map(j => [j.name, Object.assign(THREE.AnimationClip.parse(j), { contact: j.contact - 0.08 })]));
@@ -484,10 +486,12 @@ function makePlayer(o) {
   if (pad) {
     pad.scale.setScalar(100); // hand bone lives in the armature's centimetre space
     // handle lies diagonally across the palm (heel of the hand → index knuckle), face parallel to the palm: an eastern grip
-    const I = bones.RightHandIndex1.position, P = bones.RightHandPinky1.position, M = bones.RightHandMiddle1.position;
+    // photo-built rigs can have fused fingers: borrow p150's hand layout for any finger bone they lack
+    const fb = n => (bones['RightHand' + n] ?? models.p150.getObjectByName('mixamorigRightHand' + n)).position;
+    const I = fb('Index1'), P = fb('Pinky1'), M = fb('Middle1');
     const across = I.clone().sub(P).normalize(), up = M.clone().normalize();
     const palm = across.clone().cross(up).normalize();
-    if (palm.dot(bones.RightHandThumb1.position) < 0) palm.negate(); // palm faces the thumb side
+    if (palm.dot(fb('Thumb1')) < 0) palm.negate(); // palm faces the thumb side
     const shaft = across.clone().multiplyScalar(0.9).addScaledVector(up, 0.45).normalize();
     const side = shaft.clone().cross(palm).normalize(), face = side.clone().cross(shaft);
     pad.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, shaft, face));
@@ -591,10 +595,10 @@ const teams = [
   { name: 'Red Hawks', side: 1, shirt: '#c8202b', paddle: '#e8323c' },
   { name: 'Teal Tide', side: -1, shirt: '#139e92', paddle: '#2fd0c0' },
 ];
-// mixed doubles: each team has the man in a team-coloured kit and the woman in her own clothes
+// you (150) and your partner (152) against 151 and 153; singles uses seats 0 and 2
 const roster = [
-  { team: 0, model: 'p150', lane: -1 }, { team: 0, model: 'ch02', lane: 1 },
-  { team: 1, model: 'ch38', lane: -1 }, { team: 1, model: 'ch02', lane: 1 },
+  { team: 0, model: 'p150', lane: -1 }, { team: 0, model: 'p152', lane: 1 },
+  { team: 1, model: 'p151', lane: -1 }, { team: 1, model: 'p153', lane: 1 },
 ];
 const players = roster.map((r, i) => {
   const T = teams[r.team];

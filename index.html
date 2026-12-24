@@ -815,19 +815,27 @@ function hit(pl, kind, aimX, err, depth = null, fast = false) { // depth 0..1 wi
   if (kind === 'serve') { G.state = 'rally'; }
   onHit(pl);
 }
-function aiShot(pl) {
-  const p = ballBody.translation(), deep = Math.abs(pl.pos.y) > KIT + 1.2, r = Math.random();
+const AI = { err: 0.07, pop: 0.05, fast: 0.4, aimNoise: 0.35, speed: 4.8, reach: 1.1 }; // computer skill: shot error, mistimed share, share of crisp shots, aim scatter
+const opponents = pl => players.filter(q => q.active && q.team !== pl.team);
+function aiShot(pl) { // reads the court: attacks high balls, resets low ones, drops on deep opponents, drives or lobs at net-rushers
+  const p = ballBody.translation(), deep = Math.abs(pl.pos.y) > KIT + 1.2, r = Math.random(), opp = opponents(pl);
+  const oppDeep = opp.every(q => Math.abs(q.pos.y) > KIT + 2), oppNet = opp.every(q => Math.abs(q.pos.y) < KIT + 1);
   if (G.shot === 0) return 'serve';
   if (G.shot === 1) return 'return';
-  if (p.y > 1.25 && !deep) return 'smash';
-  if (r < 0.12) return 'pop'; // computer players mistime some shots too
-  if (G.shot === 2) return r < 0.55 ? 'dink' : 'drive'; // third-shot drop or drive
-  if (!deep) return p.y < 0.8 && r < 0.72 ? 'dink' : 'drive';
-  return r < 0.6 ? 'drive' : r < 0.88 ? 'dink' : 'lob';
+  if (p.y > 1.15 && !deep) return 'smash';
+  if (r < AI.pop) return 'pop'; // computer players still mistime some shots
+  if (G.shot === 2) return r < 0.7 ? 'dink' : 'drive'; // mostly the third-shot drop
+  if (!deep) return p.y < 0.75 ? (r < 0.85 ? 'dink' : 'drive') : oppDeep ? (r < 0.6 ? 'drive' : 'dink') : r < 0.55 ? 'drive' : r < 0.9 ? 'dink' : 'lob';
+  return oppNet ? (r < 0.55 ? 'dink' : r < 0.85 ? 'drive' : 'lob') : r < 0.65 ? 'drive' : 'dink';
+}
+function aiAim(pl) { // aim for the open court: the spot farthest from the opponents, with some scatter
+  const opp = opponents(pl); let best = 0, bestD = -1;
+  for (let x = -2.4; x <= 2.401; x += 0.3) { const d = Math.min(...opp.map(q => Math.abs(x - q.pos.x))) - Math.abs(x) * 0.15; if (d > bestD) { bestD = d; best = x; } }
+  return clamp(best + gauss() * AI.aimNoise, -2.5, 2.5);
 }
 const REACH = 0.95, STRETCH = REACH + 0.42; // stretch zone: one extra paddle length past normal reach
 function reach(pl, p) {
-  return Math.hypot(p.x - pl.pos.x, p.z - pl.pos.y) < (pl.human ? STRETCH : REACH) && p.y > 0.08 && p.y < 1.9 && p.z * pl.side > 0.15 && G.lastTeam !== pl.team;
+  return Math.hypot(p.x - pl.pos.x, p.z - pl.pos.y) < (pl.human ? STRETCH : AI.reach) && p.y > 0.08 && p.y < 1.9 && p.z * pl.side > 0.15 && G.lastTeam !== pl.team;
 }
 
 // ---------- AI: read the ball's path, pick who chases, where to stand ----------
@@ -846,7 +854,7 @@ function plan(T) {
       if (b >= 2 || s.z * side < 0.3 || s.y < 0.35 || s.y > 1.45) continue;
       if (b === 0 && (G.needBounce === T || Math.abs(s.z) < KIT + 0.15)) continue;
       if (q === players[1] && !q.human && players[0].human && s.x * q.lane < -0.3) continue; // a computer partner leaves your half to you
-      const sx = s.x - 0.45 * side, need = Math.hypot(sx - q.pos.x, s.z - q.pos.y) / 4.4 + 0.12;
+      const sx = s.x - 0.45 * side, need = Math.hypot(sx - q.pos.x, s.z - q.pos.y) / (q.human ? 4.4 : AI.speed) + 0.12;
       if (need <= s.t) { pick = { x: sx, z: s.z, t: s.t }; break; }
       if (!loose || need - s.t < loose.m) loose = { x: sx, z: s.z, t: s.t, m: need - s.t };
     }
@@ -1364,7 +1372,7 @@ renderer.setAnimationLoop(() => {
     } else if (!human && G.state === 'rally') {
       const [tx, tz] = pl.plan && !pl.plan.letGo ? [pl.plan.x, pl.plan.z] : basePos(pl);
       pl.target.set(tx, tz);
-      const dx = tx - pl.pos.x, dz = tz - pl.pos.y, d = Math.hypot(dx, dz), want = Math.min(4.4, d * 3);
+      const dx = tx - pl.pos.x, dz = tz - pl.pos.y, d = Math.hypot(dx, dz), want = Math.min(AI.speed, d * 4); // covers the court quickly
       if (d > 0.03) { vx = dx / d * want; vz = dz / d * want; }
     }
     const f = Math.min(1, dt * (human ? 9 : 6));
@@ -1395,7 +1403,7 @@ renderer.setAnimationLoop(() => {
         }
       } else if (pl.plan && !pl.plan.letGo && G.needBounce !== pl.team && !(G.bounces === 0 && inKitchen(pl.pos.y))
         && (bp.y > 0.35 || (G.bounces === 1 && ballBody.linvel().y < 0))) { // wait for a good contact height unless it is about to bounce twice
-        hit(pl, aiShot(pl), rnd(-2.4, 2.4), 0.18);
+        const k = aiShot(pl); hit(pl, k, aiAim(pl), AI.err, k === 'drive' ? rnd(0.55, 1) : null, Math.random() < AI.fast); // drives kept deep
       }
     }
     animate(pl, dt);

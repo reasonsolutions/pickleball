@@ -77,7 +77,7 @@ details{margin-top:16px;color:#c9cbe0}summary{cursor:pointer;font-weight:700;min
   </div>
   <div id="msg" aria-live="polite"></div>
   <canvas id="trail" aria-hidden="true"></canvas>
-  <div class="hint" id="hint">Tap to run · swipe to hit</div>
+  <div class="hint" id="hint">Swipe to hit · release on green</div>
   <div id="intro">
     <div class="card">
       <h1 id="introTitle">Pickleball</h1>
@@ -103,8 +103,10 @@ details{margin-top:16px;color:#c9cbe0}summary{cursor:pointer;font-weight:700;min
       <details><summary>How to play</summary>
       <ul>
         <li><b>Run</b> you drift toward the ball at half speed; tap the court to sprint to a spot (keys: arrows / WASD)</li>
-        <li><b>Hit</b> swipe up as the ball comes: left or right to aim</li>
-        <li><b>Fast swipe</b> a hard drive · <b>slow swipe</b> a dink at the kitchen, a drop shot from deep</li>
+        <li><b>Move</b> your player runs to the ball · tap the court to go somewhere else</li>
+        <li><b>Hit</b> swipe up: left or right aims, length sets depth · the marker shows where it lands</li>
+        <li><b>Short swipe</b> a dink or drop · <b>fast</b> a drive · <b>long and slow</b> a lob</li>
+        <li><b>Timing</b> release as the white ring turns green for a Perfect shot</li>
         <li><b>Serve</b> swipe up · keys: J / Space drive, K / Shift soft</li>
         <li>Let the serve and the return bounce. No volleys in the kitchen.</li>
       </ul></details>
@@ -782,12 +784,13 @@ const SHOTS = {
   lob: { depth: [HL - 1.8, HL - 0.6], angles: [58, 54, 62, 50, 66], spin: 60, margin: 0.8 },
   smash: { depth: [KIT + 0.6, HL - 1.5], angles: [-12, -8, -4, 0, 4, 8], spin: 80, margin: 0.05 },
 };
-function hit(pl, kind, aimX, err) {
+function hit(pl, kind, aimX, err, depth = null, fast = false) { // depth 0..1 within the shot's range, from the swipe
   const p = ballBody.translation(), S = SHOTS[kind], o = -pl.side;
-  let tx = THREE.MathUtils.clamp(aimX + gauss() * (0.25 + err), -CW / 2 + 0.25, CW / 2 - 0.25);
+  let tx = THREE.MathUtils.clamp(aimX + gauss() * ((fast ? 0.08 : 0.25) + err), -CW / 2 + 0.25, CW / 2 - 0.25);
   if (kind === 'serve') tx = -G.serverX * THREE.MathUtils.clamp(Math.abs(aimX) || rnd(0.8, 2.2), 0.4, CW / 2 - 0.3);
-  const tz = o * (rnd(...S.depth) + gauss() * err * 0.6);
-  const sol = solveShot({ x: p.x, y: p.y, z: p.z }, { x: tx, z: tz }, S.angles, S.spin, S.margin);
+  const dz = depth === null ? rnd(...S.depth) : THREE.MathUtils.lerp(S.depth[0], S.depth[1], depth);
+  const tz = o * (dz + gauss() * err * 0.6);
+  const sol = solveShot({ x: p.x, y: p.y, z: p.z }, { x: tx, z: tz }, S.angles, S.spin, S.margin * (fast ? 0.5 : 1));
   const k = 1 + gauss() * (0.012 + err * 0.03), yaw = gauss() * (0.008 + err * 0.02);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   ballBody.setGravityScale(1, true);
@@ -852,12 +855,17 @@ const clamp = THREE.MathUtils.clamp;
 function applyInput(pl, a) {
   if (a.tap && G.state === 'rally' && Number.isFinite(a.tap[0]) && Number.isFinite(a.tap[1]))
     pl.tap = new THREE.Vector2(clamp(a.tap[0], -5.6, 5.6), pl.side > 0 ? clamp(a.tap[1], 0.35, 10) : clamp(a.tap[1], -10, -0.35));
-  if (a.sw && Number.isFinite(a.sw[0]) && ['drive', 'drop', 'soft'].includes(a.sw[1])) { pl.aim = clamp(a.sw[0], -2.6, 2.6); pl.hitKind = a.sw[1]; pl.hitBuf = 0.55; }
+  if (a.sw && Number.isFinite(a.sw[0]) && ['drive', 'drop', 'soft', 'lob'].includes(a.sw[1])) {
+    pl.aim = clamp(a.sw[0], -2.6, 2.6); pl.hitKind = a.sw[1];
+    pl.hitDepth = Number.isFinite(a.sw[2]) ? clamp(a.sw[2], 0, 1) : null;
+    pl.hitQ = ['perfect', 'early', 'late'].includes(a.sw[3]) ? a.sw[3] : '';
+    pl.hitBuf = Number.isFinite(a.sw[4]) ? clamp(a.sw[4], 0.2, 1.6) : 0.55; // an early swipe waits for the ball
+  }
 }
 function localInput(a) {
   if (NET.role === 'client') { // the session creator's screen runs the match: send it there
     if (a.tap) NET.room?.presence({ tap: { s: ++NET.inSeq, x: Math.round(a.tap[0] * 100) / 100, z: Math.round(a.tap[1] * 100) / 100 } }).catch(() => {});
-    if (a.sw) NET.room?.presence({ sw: { s: ++NET.inSeq, a: Math.round(a.sw[0] * 100) / 100, k: a.sw[1] } }).catch(() => {});
+    if (a.sw) NET.room?.presence({ sw: { s: ++NET.inSeq, a: Math.round(a.sw[0] * 100) / 100, k: a.sw[1], d: a.sw[2] ?? null, q: a.sw[3] ?? '', b: a.sw[4] ?? null } }).catch(() => {});
   } else applyInput(me, a);
 }
 addEventListener('keydown', e => {
@@ -871,18 +879,73 @@ addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 // swipe anywhere: direction aims, speed picks drive or soft; buffered so you can swipe a moment early
 const sw = { id: null, pts: [] }, trail = $('trail'), tctx = trail.getContext('2d');
 $('c').addEventListener('pointerdown', e => { if (mode === 'free') return; sw.id = e.pointerId; sw.pts = [[e.clientX, e.clientY, e.timeStamp]]; });
-$('c').addEventListener('pointermove', e => { if (e.pointerId === sw.id) sw.pts.push([e.clientX, e.clientY, e.timeStamp]); });
+// read a swipe: direction aims left/right, length sets depth (short = into the kitchen), speed picks the shot
+function readSwipe(x, y, ts) {
+  const [x0, y0, t0] = sw.pts[0], dx = x - x0, dy = y - y0, len = Math.hypot(dx, dy);
+  if (len < 24 || dy > len * 0.3) return null; // a tap, or a downward drag: not a shot
+  const speed = len / Math.max(1, ts - t0), d = clamp(len / (innerHeight * 0.42), 0, 1); // px per ms; swipe length as a share of the screen
+  const kind = d < 0.33 ? 'drop' : speed > 1.1 ? 'drive' : d > 0.6 ? 'lob' : 'drop';
+  const depth = kind === 'drop' ? clamp(d / 0.33, 0, 1) * (d < 0.33 ? 1 : 0.6) : clamp((d - 0.33) / 0.67, 0, 1);
+  return { aim: clamp(dx / (innerWidth * 0.3), -1, 1) * 2.6 * me.side, kind, depth }; // screen-right is world -x from the far end
+}
+const AIM_COL = { drive: 0xff7a1a, drop: 0x5ad1ff, lob: 0xffe14a };
+const aimMark = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.32, 36), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.9, depthWrite: false }));
+aimMark.rotation.x = -Math.PI / 2; aimMark.visible = false; scene.add(aimMark);
+$('c').addEventListener('pointermove', e => {
+  if (e.pointerId !== sw.id) return; sw.pts.push([e.clientX, e.clientY, e.timeStamp]);
+  const s = G.human && readSwipe(e.clientX, e.clientY, e.timeStamp);
+  aimMark.visible = !!s && G.state !== 'serve';
+  if (aimMark.visible) { // where the shot will land on the far court
+    const S = SHOTS[s.kind === 'drop' ? 'dink' : s.kind];
+    aimMark.position.set(clamp(s.aim, -CW / 2 + 0.25, CW / 2 - 0.25), 0.014, -me.side * THREE.MathUtils.lerp(S.depth[0], S.depth[1], s.depth));
+    aimMark.material.color.setHex(AIM_COL[s.kind]);
+  }
+});
 const endSwipe = e => {
-  if (e.pointerId !== sw.id) return; sw.id = null;
-  const [x0, y0, t0] = sw.pts[0], dx = e.clientX - x0, dy = e.clientY - y0, len = Math.hypot(dx, dy);
-  if (len < 24) { sw.pts = []; tapRun(e); return; }
-  if (dy > len * 0.3) { sw.pts = []; return; } // a downward drag is not a shot
-  const speed = len / Math.max(1, e.timeStamp - t0); // px per ms
-  // slow swipe: dink at the kitchen, drop shot from deep; screen-right is world -x when you play from the far end
-  localInput({ sw: [clamp(dx / (innerWidth * 0.3), -1, 1) * 2.6 * me.side, speed > 1.1 ? 'drive' : 'drop'] });
+  if (e.pointerId !== sw.id) return; sw.id = null; aimMark.visible = false;
+  if (Math.hypot(e.clientX - sw.pts[0][0], e.clientY - sw.pts[0][1]) < 24) { sw.pts = []; tapRun(e); return; }
+  const s = readSwipe(e.clientX, e.clientY, e.timeStamp);
+  if (!s) { sw.pts = []; return; }
+  // timing, judged on this screen so lag in a session never changes it: release just before the ball arrives
+  let q = '', hold = 0.55;
+  if (G.state === 'rally' && INC) {
+    if (INC.tArr === null) { q = 'late'; hold = 0.3; }
+    else { q = INC.tArr > PERFECT ? 'early' : 'perfect'; hold = Math.min(1.6, INC.tArr + 0.35); }
+    say(q === 'perfect' ? 'Perfect!' : q === 'early' ? 'Early' : 'Late', 0.7, true);
+  }
+  localInput({ sw: [s.aim, s.kind, s.depth, q, hold] });
   sw.fade = 1; $('hint').style.opacity = 0;
 };
-$('c').addEventListener('pointerup', endSwipe); $('c').addEventListener('pointercancel', e => { if (e.pointerId === sw.id) { sw.id = null; sw.pts = []; } });
+$('c').addEventListener('pointerup', endSwipe); $('c').addEventListener('pointercancel', e => { if (e.pointerId === sw.id) { sw.id = null; sw.pts = []; aimMark.visible = false; } });
+
+// ---------- the incoming ball: when it reaches you (timing ring) and where it lands (marker) ----------
+const PERFECT = 0.35; // seconds before contact that count as a perfect release
+let INC = null;
+const timeRing = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.52, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
+timeRing.rotation.x = -Math.PI / 2; timeRing.visible = false; scene.add(timeRing);
+const landMark = new THREE.Mesh(new THREE.CircleGeometry(0.2, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false }));
+landMark.rotation.x = -Math.PI / 2; landMark.visible = false; scene.add(landMark);
+function incoming() {
+  if (!G.human || G.state !== 'rally') return null;
+  const p = ballBody.translation(), sb = NET.role === 'client' && NET.snap?.b; // a joined screen knows the ball's speed from the snapshot
+  const v = sb ? { x: +sb[3], y: +sb[4], z: +sb[5] } : ballBody.linvel(), w = sb ? { x: 0, y: 0, z: 0 } : ballBody.angvel();
+  if (!(v.z * me.side > 0.5)) return null; // not coming your way
+  const r = simulate(p, v, w, 2.5, 2), fb = r.firstBounce;
+  const at = r.out.find(s => (s.z - me.pos.y) * me.side > -0.4); // when it reaches your depth
+  return { tArr: at ? at.t : null, land: fb && fb.z * me.side > 0 && p.z * me.side < 0.3 ? fb : null };
+}
+function updateIncoming(bp) {
+  INC = incoming();
+  const t = INC?.tArr;
+  timeRing.visible = t != null && t < 1.6;
+  if (timeRing.visible) { // shrinks onto your ring as the ball arrives; green in the perfect window
+    timeRing.scale.setScalar(1 + t * 2.4); timeRing.position.set(me.pos.x, 0.01, me.pos.y);
+    timeRing.material.color.setHex(t <= PERFECT ? 0x3ee07a : 0xffffff);
+  }
+  if (!INC) landMark.visible = false;
+  else if (INC.land) { landMark.position.set(INC.land.x, 0.011, INC.land.z); landMark.visible = true; }
+  if (landMark.visible && bp.y < 0.12 && Math.hypot(bp.x - landMark.position.x, bp.z - landMark.position.z) < 0.6) landMark.visible = false; // it bounced
+}
 // tap the court: sprint there at full speed; once there, the half-speed chase takes over again
 const tapRay = new THREE.Raycaster(), tapPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tapPt = new THREE.Vector3();
 const tapMark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
@@ -1109,7 +1172,7 @@ function takeInput(p) { // a player's latest tap and swing, each numbered so it 
   const pl = players.find(q => q.active && q.peer === p.peer); if (!pl) return;
   const s = NET.seqs[p.peer] ||= { t: 0, w: 0 }, pr = p.presence;
   if (pr.tap && +pr.tap.s > s.t) { s.t = +pr.tap.s; applyInput(pl, { tap: [+pr.tap.x, +pr.tap.z] }); }
-  if (pr.sw && +pr.sw.s > s.w) { s.w = +pr.sw.s; applyInput(pl, { sw: [+pr.sw.a, pr.sw.k] }); }
+  if (pr.sw && +pr.sw.s > s.w) { s.w = +pr.sw.s; applyInput(pl, { sw: [+pr.sw.a, pr.sw.k, pr.sw.d === null ? NaN : +pr.sw.d, pr.sw.q, pr.sw.b === null ? NaN : +pr.sw.b] }); }
 }
 const r2 = v => Math.round(v * 100) / 100;
 function makeSnap() {
@@ -1197,7 +1260,7 @@ function step() { // one physics tick
 function frameTail(dt, bp) { // visuals, camera and render: shared by every screen
   drawTrail(dt);
   if (tapMark.visible && Math.hypot(tapMark.position.x - me.pos.x, tapMark.position.z - me.pos.y) < 0.25) tapMark.visible = false;
-  ring.visible = G.human;
+  ring.visible = G.human; updateIncoming(bp);
   ring.position.x = me.pos.x; ring.position.z = me.pos.y;
   // ball visuals
   ball.position.set(bp.x, bp.y, bp.z);
@@ -1266,10 +1329,10 @@ renderer.setAnimationLoop(() => {
     else if (human && pl.tap && G.state === 'rally') {
       const dx = pl.tap.x - pl.pos.x, dz = pl.tap.y - pl.pos.y, d = Math.hypot(dx, dz), want = Math.min(4.6, d * 4);
       if (d > 0.03) { vx = dx / d * want; vz = dz / d * want; } else pl.tap = null;
-    } else if (human && G.state === 'rally') { // half-speed chase toward the ball; tap to get there in time
+    } else if (human && G.state === 'rally') { // auto-run to the ball; a tap overrides it
       if (pl.plan && !pl.plan.letGo) {
         const tz = G.bounces === 0 ? pl.side * Math.max(Math.abs(pl.plan.z), KIT + 0.3) : pl.plan.z; // wait behind the kitchen line until the ball bounces
-        const dx = pl.plan.x - pl.pos.x, dz = tz - pl.pos.y, d = Math.hypot(dx, dz), want = Math.min(2.3, d * 3);
+        const dx = pl.plan.x - pl.pos.x, dz = tz - pl.pos.y, d = Math.hypot(dx, dz), want = Math.min(4.4, d * 3.5); // runs to the ball for you
         if (d > 0.03) { vx = dx / d * want; vz = dz / d * want; }
       }
     } else if (!human && G.state === 'rally') {
@@ -1293,9 +1356,11 @@ renderer.setAnimationLoop(() => {
       if (human) {
         if (pl.hitBuf > 0 && G.needBounce !== pl.team && !holdSwing) {
           const near = Math.abs(pl.pos.y) < KIT + 1.2;
-          const kind = pl.hitKind === 'drive' ? (bp.y > 1.3 && near ? 'smash' : G.shot === 1 ? 'return' : 'drive') : pl.hitKind === 'drop' || near ? 'dink' : 'lob';
-          const d = Math.hypot(bp.x - pl.pos.x, bp.z - pl.pos.y), err = Math.max(0, Math.abs(d - 0.55) - 0.2) * 1.5;
-          pl.hitBuf = 0; hit(pl, kind, (pl.aim ?? 0) + gauss() * 0.4, err); pl.aim = null;
+          const hk = pl.hitKind, smash = bp.y > 1.3 && near;
+          const kind = hk === 'drive' ? (smash ? 'smash' : G.shot === 1 ? 'return' : 'drive') : hk === 'lob' ? (G.shot === 1 ? 'return' : 'lob') : hk === 'drop' || near ? 'dink' : 'lob';
+          const q = pl.hitQ, perfect = q === 'perfect'; // timing: perfect is faster and on target, early or late is loose
+          const d = Math.hypot(bp.x - pl.pos.x, bp.z - pl.pos.y), err = Math.max(0, Math.abs(d - 0.55) - 0.2) * 1.5 + (perfect ? 0 : q ? 0.6 : 0.15);
+          pl.hitBuf = 0; hit(pl, kind, (pl.aim ?? 0) + gauss() * (perfect ? 0.1 : 0.4), err, kind === 'smash' ? null : pl.hitDepth ?? null, perfect); pl.aim = null;
         }
       } else if (pl.plan && !pl.plan.letGo && G.needBounce !== pl.team && !(G.bounces === 0 && inKitchen(pl.pos.y))
         && (bp.y > 0.35 || (G.bounces === 1 && ballBody.linvel().y < 0))) { // wait for a good contact height unless it is about to bounce twice

@@ -787,23 +787,31 @@ const SHOTS = {
   dink: { depth: [0.7, KIT - 0.25], angles: [35, 30, 40, 45, 28, 50, 55], spin: -60, margin: 0.12 },
   lob: { depth: [HL - 1.8, HL - 0.6], angles: [58, 54, 62, 50, 66], spin: 60, margin: 0.8 },
   smash: { depth: [KIT + 0.6, HL - 1.5], angles: [-12, -8, -4, 0, 4, 8], spin: 80, margin: 0.05 },
+  pop: { depth: [KIT + 0.4, KIT + 2.4], angles: [55, 60, 50, 65, 70], spin: 20, margin: 0.6 }, // a mistimed or stretched ball: loops up, easy to put away
+  out: { depth: [HL + 0.8, HL + 2], angles: [10, 14, 18, 22, 26], spin: 60, margin: 0.1 }, // mistimed long
 };
+function intoNet(p, tx) { // a mistimed ball that dies in the net: flat and low, reaching the net plane below the tape
+  const t = Math.abs(p.z) / 7, vz = -Math.sign(p.z) * 7, vx = (tx * 0.3 - p.x) / Math.max(t, 0.1) * 0.5;
+  return { v: { x: vx, y: (rnd(0.25, 0.6) - p.y + 4.9 * t * t) / t, z: vz }, w: { x: 0, y: 0, z: 0 } };
+}
 function hit(pl, kind, aimX, err, depth = null, fast = false) { // depth 0..1 within the shot's range, from the swipe
   const p = ballBody.translation(), S = SHOTS[kind], o = -pl.side;
   let tx = THREE.MathUtils.clamp(aimX + gauss() * ((fast ? 0.08 : 0.25) + err), -CW / 2 + 0.25, CW / 2 - 0.25);
+  if (kind === 'pop') tx = (Math.sign(aimX) || (Math.random() < 0.5 ? -1 : 1)) * rnd(1, CW / 2 - 0.4); // never straight down the middle
+  if (kind === 'out' && Math.random() < 0.4) tx = (Math.sign(aimX) || 1) * rnd(CW / 2 + 0.3, CW / 2 + 1.2); // wide instead of long
   if (kind === 'serve') tx = -G.serverX * THREE.MathUtils.clamp(Math.abs(aimX) || rnd(0.8, 2.2), 0.4, CW / 2 - 0.3);
-  const dz = depth === null ? rnd(...S.depth) : THREE.MathUtils.lerp(S.depth[0], S.depth[1], depth);
+  const dz = !S ? 0 : depth === null ? rnd(...S.depth) : THREE.MathUtils.lerp(S.depth[0], S.depth[1], depth);
   const tz = o * (dz + gauss() * err * 0.6);
-  const sol = solveShot({ x: p.x, y: p.y, z: p.z }, { x: tx, z: tz }, S.angles, S.spin, S.margin * (fast ? 0.5 : 1));
+  const sol = kind === 'net' ? intoNet(p, tx) : solveShot({ x: p.x, y: p.y, z: p.z }, { x: tx, z: tz }, S.angles, S.spin, S.margin * (fast ? 0.5 : 1));
   const k = 1 + gauss() * (0.012 + err * 0.03), yaw = gauss() * (0.008 + err * 0.02);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   ballBody.setGravityScale(1, true);
   ballBody.setLinvel({ x: (sol.v.x * c - sol.v.z * s) * k, y: sol.v.y * k, z: (sol.v.x * s + sol.v.z * c) * k }, true);
   ballBody.setAngvel(sol.w, true);
   // soft shot from the kitchen is a dink, from further back a third-shot drop
-  const shape = kind === 'serve' ? 'serve' : kind !== 'dink' ? 'drive' : Math.abs(pl.pos.y) > KIT + 1 ? 'drop' : 'dink';
+  const shape = kind === 'serve' ? 'serve' : kind === 'pop' || kind === 'net' ? 'drop' : kind !== 'dink' ? 'drive' : Math.abs(pl.pos.y) > KIT + 1 ? 'drop' : 'dink';
   if (kind !== 'serve') stroke(pl, kind === 'smash' ? 'over' : (p.x - pl.pos.x) * -pl.side > 0.05 ? 'back' : 'fore', shape); // ball on the player's left → backhand
-  sound(kind === 'dink' ? 820 : 950, kind === 'dink' ? 0.35 : 0.6, 0.07);
+  sound(kind === 'dink' || kind === 'pop' ? 820 : 950, kind === 'dink' ? 0.35 : 0.6, 0.07);
   if (kind === 'serve') { G.state = 'rally'; }
   onHit(pl);
 }
@@ -812,12 +820,14 @@ function aiShot(pl) {
   if (G.shot === 0) return 'serve';
   if (G.shot === 1) return 'return';
   if (p.y > 1.25 && !deep) return 'smash';
+  if (r < 0.12) return 'pop'; // computer players mistime some shots too
   if (G.shot === 2) return r < 0.55 ? 'dink' : 'drive'; // third-shot drop or drive
   if (!deep) return p.y < 0.8 && r < 0.72 ? 'dink' : 'drive';
   return r < 0.6 ? 'drive' : r < 0.88 ? 'dink' : 'lob';
 }
+const REACH = 0.95, STRETCH = REACH + 0.42; // stretch zone: one extra paddle length past normal reach
 function reach(pl, p) {
-  return Math.hypot(p.x - pl.pos.x, p.z - pl.pos.y) < 0.95 && p.y > 0.08 && p.y < 1.9 && p.z * pl.side > 0.15 && G.lastTeam !== pl.team;
+  return Math.hypot(p.x - pl.pos.x, p.z - pl.pos.y) < (pl.human ? STRETCH : REACH) && p.y > 0.08 && p.y < 1.9 && p.z * pl.side > 0.15 && G.lastTeam !== pl.team;
 }
 
 // ---------- AI: read the ball's path, pick who chases, where to stand ----------
@@ -1184,14 +1194,14 @@ function makeSnap() {
   return {
     b: [b.x, b.y, b.z, v.x, v.y, v.z].map(r2),
     p: players.map(p => [r2(p.pos.x), r2(p.pos.y), r2(p.m.root.rotation.y), r2(p.speed), p.strokeSeq || 0, p.stroke || '', p.shape || 'drive', r2(p.strokeLead || 0.14)]),
-    g: [G.score[0], G.score[1], G.serving, G.state, players.indexOf(G.server), G.msgSeq || 0, (G.msgText || '').slice(0, 80)],
+    g: [G.score[0], G.score[1], G.serving, G.state, players.indexOf(G.server), G.msgSeq || 0, (G.msgText || '').slice(0, 80), r2(TS)],
   };
 }
 const STATES = ['serve', 'rally', 'point', 'over'];
 function clientFrame(dt) { // show the creator's latest snapshot, smoothing players and carrying the ball along its velocity
   const s = NET.snap, bp = ballBody.translation();
   if (!s || !Array.isArray(s.b) || !Array.isArray(s.p) || !Array.isArray(s.g)) return bp;
-  const age = Math.min(0.15, (performance.now() - NET.snapT) / 1000), [bx, by, bz, vx, vy, vz] = s.b.map(Number);
+  const age = Math.min(0.15, (performance.now() - NET.snapT) / 1000) * TS, [bx, by, bz, vx, vy, vz] = s.b.map(Number);
   const tb = { x: bx + vx * age, y: Math.max(BR, by + vy * age - 4.9 * age * age), z: bz + vz * age };
   if (![tb.x, tb.y, tb.z].every(Number.isFinite)) return bp;
   ballBody.setTranslation(tb, true);
@@ -1248,7 +1258,17 @@ function resize() {
 }
 addEventListener('resize', resize);
 const clock = new THREE.Clock(), acc = {};
-let simAcc = 0, planT = 0;
+let simAcc = 0, planT = 0, TS = 1; // TS: match speed, eased; the creator's screen sets it and shares it in the snapshot
+const SLOW = 0.6, SLOW_T = 1.0;
+function stretchAhead(pl) { // will the ball pass in the stretch zone: beyond normal reach, within one extra paddle length?
+  if (!pl.active || !pl.human || G.lastTeam === pl.team || !pl.plan || pl.plan.letGo) return false;
+  const tRem = pl.plan.t - (0.1 - planT); if (tRem > SLOW_T || tRem < -0.2) return false;
+  const bx = pl.plan.x + 0.45 * pl.side, bz = pl.plan.z, dx = pl.plan.x - pl.pos.x, dz = pl.plan.z - pl.pos.y, d = Math.hypot(dx, dz);
+  const run = Math.min(d, 4.4 * Math.max(0, tRem)), ax = pl.pos.x + (d ? dx / d * run : 0), az = pl.pos.y + (d ? dz / d * run : 0); // where the auto-run gets you
+  const off = Math.hypot(bx - ax, bz - az);
+  return off > REACH && off <= STRETCH;
+}
+const slowWanted = () => G.state === 'rally' && players.some(stretchAhead);
 const SERVE_LEAD = 0.45; // seconds of serve swing shown before contact
 const angLerp = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 function step() { // one physics tick
@@ -1289,8 +1309,10 @@ function frameTail(dt, bp) { // visuals, camera and render: shared by every scre
   composer.render();
 }
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  if (NET.role === 'client') { frameTail(dt, clientFrame(dt)); return; } // a session player's screen shows the creator's match
+  const rdt = Math.min(clock.getDelta(), 0.05);
+  if (NET.role === 'client') { TS = clamp(+NET.snap?.g?.[7] || 1, 0.3, 1); const dt = rdt * TS; frameTail(dt, clientFrame(dt)); return; } // a session player's screen shows the creator's match, at its speed
+  TS += ((slowWanted() ? SLOW : 1) - TS) * Math.min(1, rdt * 8);
+  const dt = rdt * TS;
   // physics
   for (simAcc += dt; simAcc >= 1 / 120; simAcc -= 1 / 120) step();
   const bp = ballBody.translation();
@@ -1358,13 +1380,18 @@ renderer.setAnimationLoop(() => {
     // hitting
     if (G.state === 'rally' && reach(pl, bp)) {
       if (human) {
-        if (pl.hitBuf > 0 && G.needBounce !== pl.team && !holdSwing) {
+        const bv = ballBody.linvel(), closing = (bp.x - pl.pos.x) * bv.x + (bp.z - pl.pos.y) * bv.z < 0;
+        const tooFar = Math.hypot(bp.x - pl.pos.x, bp.z - pl.pos.y) > REACH && closing; // in the stretch zone but still coming closer: wait for it
+        if (pl.hitBuf > 0 && G.needBounce !== pl.team && !holdSwing && !tooFar) {
           const near = Math.abs(pl.pos.y) < KIT + 1.2;
           const hk = pl.hitKind, smash = bp.y > 1.3 && near;
           const kind = hk === 'drive' ? (smash ? 'smash' : G.shot === 1 ? 'return' : 'drive') : hk === 'lob' ? (G.shot === 1 ? 'return' : 'lob') : hk === 'drop' || near ? 'dink' : 'lob';
-          const q = pl.hitQ, perfect = q === 'perfect'; // timing: perfect is faster and on target, early or late is loose
-          const d = Math.hypot(bp.x - pl.pos.x, bp.z - pl.pos.y), err = Math.max(0, Math.abs(d - 0.55) - 0.2) * 1.5 + (perfect ? 0 : q ? 0.6 : 0.15);
-          pl.hitBuf = 0; hit(pl, kind, (pl.aim ?? 0) + gauss() * (perfect ? 0.1 : 0.4), err, kind === 'smash' ? null : pl.hitDepth ?? null, perfect); pl.aim = null;
+          const q = pl.hitQ, perfect = q === 'perfect'; // timing: perfect is faster and on target
+          const d = Math.hypot(bp.x - pl.pos.x, bp.z - pl.pos.y), stretch = d > REACH, pop = stretch && !perfect; // a stretch needs perfect timing, else it is a mistake
+          const err = pop ? 0.1 : Math.max(0, Math.abs(Math.min(d, REACH) - 0.55) - 0.2) * 1.5 + (perfect ? 0 : q ? 0.6 : 0.15); // a perfect stretch plays the shot you swiped
+          if (pop) { const r = Math.random(), mk = r < 0.6 ? 'pop' : r < 0.8 ? 'net' : 'out'; // a mistake: pop up, net, or long/wide
+            pl.hitBuf = 0; hit(pl, mk, pl.aim ?? 0, err, stretch && mk === 'pop' ? 0.2 : null); pl.aim = null; }
+          else { pl.hitBuf = 0; hit(pl, kind, (pl.aim ?? 0) + gauss() * (perfect ? 0.1 : 0.4), err, kind === 'smash' ? null : pl.hitDepth ?? null, perfect); pl.aim = null; }
         }
       } else if (pl.plan && !pl.plan.letGo && G.needBounce !== pl.team && !(G.bounces === 0 && inKitchen(pl.pos.y))
         && (bp.y > 0.35 || (G.bounces === 1 && ballBody.linvel().y < 0))) { // wait for a good contact height unless it is about to bounce twice

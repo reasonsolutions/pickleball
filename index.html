@@ -380,7 +380,7 @@ gl.register(parser => { parser.textureLoader = new THREE.TextureLoader(parser.op
 // each body is a binary glTF wrapped as base64 in JSON (public links don't serve .glb files)
 const loadBody = (url, onProgress) => new THREE.FileLoader().setResponseType('json').loadAsync(url, onProgress)
   .then(j => gl.parseAsync(Uint8Array.from(atob(j.glb), c => c.charCodeAt(0)).buffer, ''));
-const prog = (k, total) => e => { got[k] = e.loaded; $('load').textContent = `Loading players… ${(Object.values(got).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} of 39 MB`; };
+const prog = (k, total) => e => { got[k] = e.loaded; $('load').textContent = `Loading players… ${(Object.values(got).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} of 44 MB`; };
 // bodies: the two Mixamo characters as glTF JSON (textures and geometry embedded, so public links can load them);
 // motion.json: idle / walk / run / crouch clips from three.js's Xbot sample, rotations and hip height only
 const [motion, ch38, p150, p151, p152, p153, strokeJson] = await Promise.all([

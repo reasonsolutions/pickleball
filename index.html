@@ -1052,8 +1052,13 @@ async function refreshNames(ids) {
   if (!room) return note(web ? 'Could not load friend play. You can still play the computer.' : 'Playing with friends works when the game is opened in Claude while signed in.');
   NET.lobby = room;
   if (web) $('openList').hidden = true;
-  const m = location.hash.match(/join[=-]([a-z0-9]{5})/i); // invite link (Claude passes only a plain #name, so links use join-CODE)
-  if (m) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} setTimeout(() => joinSession(m[1]), 0); }
+  // invite link (Claude passes only a plain #name, so links use join-CODE)
+  const fromLink = () => { // also when the link opens in a tab that already has the game (only the #part changes)
+    const m = location.hash.match(/join[=-]([a-z0-9]{5})/i); if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (NET.code !== m[1].toLowerCase()) { if (NET.room) leaveSession(); setTimeout(() => joinSession(m[1]), 0); }
+  };
+  fromLink(); addEventListener('hashchange', fromLink);
   const off = () => { $('netBox').hidden = true; note(web ? 'Friend play is unavailable right now. You can still play the computer.' : 'Sign in to Claude to play with friends. You can still play the computer.'); };
   let offT = setTimeout(off, 6000); // signed-out visitors never connect
   room.onConnection(c => {
@@ -1078,7 +1083,7 @@ async function renderOpen() {
 }
 async function enterRoom(code) {
   try { actx ??= new AudioContext(); actx.resume(); } catch (e) {}
-  try { NET.room = await NET.lobby.join('pb-' + code); } catch { note('Could not open that session. Try again.'); return false; }
+  try { NET.room = await NET.lobby.join('pb-' + code, NET.host); } catch { note(NET.host ? 'Could not open that session. Try again.' : `Could not reach session ${code.toUpperCase()}. Ask your friend to keep the game open on their screen, then open the link again.`); return false; }
   NET.code = code; NET.offs = [NET.room.onPeers(onRoomPeers, () => { leaveSession(); note('Lost the connection to the session.'); })];
   NET.room.presence({ j: Date.now() }).catch(() => {});
   $('roomCode').textContent = code.toUpperCase(); showMenu('room'); renderRoom();
@@ -1094,8 +1099,9 @@ async function joinSession(raw) {
   const code = String(raw).toLowerCase().replace(/[^a-z0-9]/g, '');
   if (code.length !== 5) return note('Session codes are 5 letters or numbers.');
   Object.assign(NET, { host: false, mode: '', hostPeer: null });
+  note(`Joining session ${code.toUpperCase()}…`);
   if (!(await enterRoom(code))) return;
-  setTimeout(() => { if (NET.code === code && !NET.hostPeer) { leaveSession(); note(`No session found with code ${code.toUpperCase()}.`); } }, 8000);
+  setTimeout(() => { if (NET.code === code && !NET.hostPeer) { leaveSession(); note(`No session found with code ${code.toUpperCase()}. Ask your friend to keep the game open and send the link again.`); } }, 30000);
 }
 function leaveSession() {
   NET.offs.forEach(f => f()); NET.offs = []; clearTimeout(NET.goneT); NET.goneT = null;

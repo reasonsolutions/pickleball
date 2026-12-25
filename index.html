@@ -98,7 +98,8 @@ details{margin-top:16px;color:#c9cbe0}summary{cursor:pointer;font-weight:700;min
         <div class="teams"><div><h3>Red Hawks</h3><ol id="lA"></ol></div><div><h3>Teal Tide</h3><ol id="lB"></ol></div></div>
         <p class="note" id="waitList"></p>
         <div class="row"><button id="startBtn">Start</button><button id="leaveBtn">Leave</button></div>
-        <button id="copyLink" hidden>Copy invite link</button>
+        <button id="copyLink">Copy invite link</button>
+        <p class="note" id="webAlt" hidden>Friends without a Claude account? Start the session on the <a href="https://reasonsolutions.github.io/pickleball/" target="_blank" rel="noopener">web version</a> instead: anyone can join there.</p>
       </div>
       <details><summary>How to play</summary>
       <ul>
@@ -1033,6 +1034,7 @@ $('play').addEventListener('click', play);
 //   session: creator { host: 1, mode, order: [peer per seat], st: 'wait'|'play', snap }; players { j: joinedAt, tap, sw }
 const NET = { role: 'solo', lobby: null, user: null, room: null, code: '', mode: '', host: false, st: 'wait', order: [], myPeer: null, hostPeer: null, sel: null, snap: null, snapT: 0, seqs: {}, seen: {}, goneT: null, inSeq: 0, msgSeq: null, pubKey: '', offs: [] };
 const SEATS = { singles: [0, 2], doubles: [0, 1, 2, 3] }, NEED = { singles: 2, doubles: 4 };
+const ARTIFACT_URL = 'https://claude.ai/artifact/Wn8jT5oW6pFTVE12pLpdzh'; // shortcut: the artifact can't read its own claude.ai address; update if the artifact moves
 const CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789', names = {};
 const showMenu = w => { $('menuMain').hidden = w !== 'main'; $('menuRoom').hidden = w !== 'room'; };
 const note = txt => { $('netNote').textContent = txt; };
@@ -1049,11 +1051,9 @@ async function refreshNames(ids) {
   NET.user = user; NET.web = !!web;
   if (!room) return note(web ? 'Could not load friend play. You can still play the computer.' : 'Playing with friends works when the game is opened in Claude while signed in.');
   NET.lobby = room;
-  if (web) {
-    $('openList').hidden = true;
-    const m = location.hash.match(/join=([a-z0-9]{5})/i); // invite link
-    if (m) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => joinSession(m[1]), 0); }
-  }
+  if (web) $('openList').hidden = true;
+  const m = location.hash.match(/join[=-]([a-z0-9]{5})/i); // invite link (Claude passes only a plain #name, so links use join-CODE)
+  if (m) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} setTimeout(() => joinSession(m[1]), 0); }
   const off = () => { $('netBox').hidden = true; note(web ? 'Friend play is unavailable right now. You can still play the computer.' : 'Sign in to Claude to play with friends. You can still play the computer.'); };
   let offT = setTimeout(off, 6000); // signed-out visitors never connect
   room.onConnection(c => {
@@ -1082,7 +1082,7 @@ async function enterRoom(code) {
   NET.code = code; NET.offs = [NET.room.onPeers(onRoomPeers, () => { leaveSession(); note('Lost the connection to the session.'); })];
   NET.room.presence({ j: Date.now() }).catch(() => {});
   $('roomCode').textContent = code.toUpperCase(); showMenu('room'); renderRoom();
-  $('copyLink').hidden = !NET.web; $('copyLink').textContent = 'Copy invite link';
+  $('copyLink').textContent = 'Copy invite link'; $('webAlt').hidden = NET.web;
   return true;
 }
 async function createSession(mode) {
@@ -1151,7 +1151,7 @@ async function renderRoom() {
   $('roomMode').textContent = NET.mode ? (doubles ? '· Doubles' : '· Singles') : '';
   const missing = need - seats.length;
   $('roomHint').textContent = NET.host
-    ? (missing > 0 ? `${NET.web ? 'Send friends the invite link.' : 'Share this game and the code.'} Waiting for ${missing} more player${missing > 1 ? 's' : ''}.` : 'Everyone is here.') + (doubles ? ' Tap two players to swap them.' : '')
+    ? (missing > 0 ? `Send friends the invite link${NET.web ? '' : ' (they open it signed in to Claude)'}. Waiting for ${missing} more player${missing > 1 ? 's' : ''}.` : 'Everyone is here.') + (doubles ? ' Tap two players to swap them.' : '')
     : NET.hostPeer ? 'Waiting for the host to start…' : 'Looking for the session…';
   const lists = [$('lA'), $('lB')]; lists.forEach(l => l.replaceChildren());
   for (let i = 0; i < need; i++) {
@@ -1240,7 +1240,7 @@ $('mkDoubles').addEventListener('click', () => createSession('doubles'));
 $('joinForm').addEventListener('submit', e => { e.preventDefault(); joinSession($('codeIn').value); });
 $('leaveBtn').addEventListener('click', () => leaveSession());
 $('copyLink').addEventListener('click', async () => {
-  const link = `${location.origin}${location.pathname}#join=${NET.code.toUpperCase()}`;
+  const link = `${NET.web ? location.origin + location.pathname : ARTIFACT_URL}#join-${NET.code.toUpperCase()}`;
   try { await navigator.clipboard.writeText(link); $('copyLink').textContent = 'Link copied'; } catch { $('copyLink').textContent = link; }
 });
 $('startBtn').addEventListener('click', () => { NET.st = 'play'; hostPublish(); startMatch(); });

@@ -386,16 +386,17 @@ gl.register(parser => { parser.textureLoader = new THREE.TextureLoader(parser.op
 // each body is a binary glTF wrapped as base64 in JSON (public links don't serve .glb files)
 const loadBody = (url, onProgress) => new THREE.FileLoader().setResponseType('json').loadAsync(url, onProgress)
   .then(j => gl.parseAsync(Uint8Array.from(atob(j.glb), c => c.charCodeAt(0)).buffer, ''));
-const prog = (k, total) => e => { got[k] = e.loaded; $('load').textContent = `Loading players… ${(Object.values(got).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} of 44 MB`; };
+const joinNote = (location.hash.match(/join[=-]([a-z0-9]{5})/i) || [])[1]; // an invite link: say so while the game downloads
+const prog = (k, total) => e => { got[k] = e.loaded; $('load').textContent = `Loading players… ${(Object.values(got).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} of 30 MB` + (joinNote ? ` · then joining session ${joinNote.toUpperCase()}` : ''); };
 // bodies: the two Mixamo characters as glTF JSON (textures and geometry embedded, so public links can load them);
 // motion.json: idle / walk / run / crouch clips from three.js's Xbot sample, rotations and hip height only
-const [motion, ch38, p150, p151, p152, p153, strokeJson] = await Promise.all([
-  fetch('motion.json').then(r => r.json()), loadBody('ch38.json', prog('a')), loadBody('p150.json', prog('c')),
+const [motion, p150, p151, p152, p153, strokeJson] = await Promise.all([ // the line judges (13 MB) load afterwards, so slow connections get in sooner
+  fetch('motion.json').then(r => r.json()), loadBody('p150.json', prog('c')),
   loadBody('p151.json', prog('d')), loadBody('p152.json', prog('e')), loadBody('p153.json', prog('f')),
   fetch('strokes.json').then(r => r.json()),
 ]);
 // p150–p153: built from player photos, in their own kits and shoes; ch38 stays for the line judges
-const models = { ch38: ch38.scene, p150: p150.scene, p151: p151.scene, p152: p152.scene, p153: p153.scene };
+const models = { p150: p150.scene, p151: p151.scene, p152: p152.scene, p153: p153.scene };
 for (const g of [p150, p151, p152, p153]) g.scene.getObjectByName('mixamorigHips').parent.scale.setScalar(0.01); // these rigs came from Mixamo without the cm→m scale ch38 carries
 const xbotClips = motion.clips.map(j => THREE.AnimationClip.parse(j));
 // forehand, backhand, overhead cut from the tennis mocap; contact = seconds from clip start to ball strike
@@ -414,12 +415,13 @@ function retarget(clip, model) {
   }).filter(Boolean);
   return new THREE.AnimationClip(clip.name, clip.duration, tracks);
 }
-const clipsFor = Object.fromEntries(Object.entries(models).map(([name, model]) => {
+const clipsOf = model => {
   const c = Object.fromEntries(xbotClips.map(a => [a.name, retarget(a, model)]));
   THREE.AnimationUtils.makeClipAdditive(c.sneak_pose);
   c.ready = THREE.AnimationUtils.subclip(c.sneak_pose, 'ready', 2, 3, 30);
-  return [name, c];
-}));
+  return c;
+};
+const clipsFor = Object.fromEntries(Object.entries(models).map(([name, model]) => [name, clipsOf(model)]));
 // paddle arm while standing: aim each bone's axis (towards its child joint) at a direction in the player's own frame (+z forward, -x = player's right)
 // ready position: both hands in front at chest height, paddle head up, elbows bent and relaxed
 const ARM = { up: [-0.12, -0.9, 0.35], fore: [0.55, 0.05, 0.85], hand: [0.35, 0.8, 0.45] };
@@ -617,12 +619,16 @@ const players = roster.map((r, i) => {
 });
 let me = players[0]; // the player this screen controls (a session can seat you anywhere)
 // line judges in navy shirts, standing off each sideline
-const officials = [-4.4, 4.4].map(x => {
-  const z = x < 0 ? 0.7 : -0.7, m = makePlayer({ model: 'ch38', shirt: '#1f2738' });
-  m.root.position.set(x, 0, z); m.root.rotation.y = x > 0 ? -Math.PI / 2 : Math.PI / 2;
-  for (const k of ['walk', 'run', 'ready']) m.act[k].setEffectiveWeight(0);
-  scene.add(m.root); return m;
-});
+const officials = [];
+const addOfficials = () => addOfficials.p ??= loadBody('ch38.json').then(g => { // background download once the game is playable
+  models.ch38 = g.scene; clipsFor.ch38 = clipsOf(g.scene);
+  for (const x of [-4.4, 4.4]) {
+    const z = x < 0 ? 0.7 : -0.7, m = makePlayer({ model: 'ch38', shirt: '#1f2738' });
+    m.root.position.set(x, 0, z); m.root.rotation.y = x > 0 ? -Math.PI / 2 : Math.PI / 2;
+    for (const k of ['walk', 'run', 'ready']) m.act[k].setEffectiveWeight(0);
+    scene.add(m.root); officials.push(m);
+  }
+}).catch(e => console.warn('line judges not loaded', e)); // without them the match plays the same
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 40), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, depthWrite: false }));
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006; scene.add(ring);
 
@@ -1165,8 +1171,10 @@ async function joinSession(raw) {
   if (code.length !== 5) return note('Session codes are 5 letters or numbers.');
   Object.assign(NET, { host: false, mode: '', hostPeer: null });
   note(`Joining session ${code.toUpperCase()}…`);
-  if (!(await enterRoom(code))) return;
-  setTimeout(() => { if (NET.code === code && !NET.hostPeer) { leaveSession(); note(`No session found with code ${code.toUpperCase()}. Ask your friend to keep the game open and send the link again.`); } }, 30000);
+  const slowT = setTimeout(() => { if (NET.code !== code) note(`Still joining ${code.toUpperCase()}… this takes longer on a slow connection. Keep this page open.`); }, 15000);
+  const ok = await enterRoom(code); clearTimeout(slowT);
+  if (!ok) return;
+  setTimeout(() => { if (NET.code === code && !NET.hostPeer) { leaveSession(); note(`No session found with code ${code.toUpperCase()}. Ask your friend to keep the game open and send the link again.`); } }, 60000);
 }
 function leaveSession() {
   NET.offs.forEach(f => f()); NET.offs = []; clearTimeout(NET.goneT); NET.goneT = null;
@@ -1492,6 +1500,7 @@ renderer.setAnimationLoop(() => {
 const start = d => {
   setCam(d?.cam || 'player'); resize(); setupServe();
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
+  setTimeout(addOfficials, 1500);
 };
 window.claude?.hot?.snapshot(() => ({ cam: mode }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

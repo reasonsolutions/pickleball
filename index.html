@@ -1020,16 +1020,16 @@ function intoNet(p, tx) { // a mistimed ball that dies in the net: flat and low,
   const t = Math.abs(p.z) / 7, vz = -Math.sign(p.z) * 7, vx = (tx * 0.3 - p.x) / Math.max(t, 0.1) * 0.5;
   return { v: { x: vx, y: (rnd(0.25, 0.6) - p.y + 4.9 * t * t) / t, z: vz }, w: { x: 0, y: 0, z: 0 } };
 }
-function hit(pl, kind, aimX, err, depth = null, fast = false) { // depth 0..1 within the shot's range, from the swipe
+function hit(pl, kind, aimX, err, depth = null, fast = false, noise = 1) { // depth 0..1 within the shot's range, from the swipe; noise 0 = lands exactly on the aim
   const p = ballBody.translation(), S = SHOTS[kind], o = -pl.side;
-  let tx = THREE.MathUtils.clamp(aimX + gauss() * ((fast ? 0.08 : 0.25) + err), -CW / 2 + 0.25, CW / 2 - 0.25);
+  let tx = THREE.MathUtils.clamp(aimX + gauss() * ((fast ? 0.08 : 0.25) * noise + err), -CW / 2 + 0.25, CW / 2 - 0.25);
   if (kind === 'pop') tx = (Math.sign(aimX) || (Math.random() < 0.5 ? -1 : 1)) * rnd(1, CW / 2 - 0.4); // never straight down the middle
   if (kind === 'out' && Math.random() < 0.4) tx = (Math.sign(aimX) || 1) * rnd(CW / 2 + 0.3, CW / 2 + 1.2); // wide instead of long
   if (kind === 'serve') tx = -G.serverX * THREE.MathUtils.clamp(Math.abs(aimX) || rnd(0.8, 2.2), 0.4, CW / 2 - 0.3);
   const dz = !S ? 0 : depth === null ? rnd(...S.depth) : THREE.MathUtils.lerp(S.depth[0], S.depth[1], depth);
   const tz = o * (dz + gauss() * err * 0.6);
   const sol = kind === 'net' ? intoNet(p, tx) : solveShot({ x: p.x, y: p.y, z: p.z }, { x: tx, z: tz }, S.angles, S.spin, S.margin * (fast ? 0.5 : 1));
-  const k = 1 + gauss() * (0.012 + err * 0.03), yaw = gauss() * (0.008 + err * 0.02);
+  const k = 1 + gauss() * (0.012 * noise + err * 0.03), yaw = gauss() * (0.008 * noise + err * 0.02);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   ballBody.setGravityScale(1, true);
   ballBody.setLinvel({ x: (sol.v.x * c - sol.v.z * s) * k, y: sol.v.y * k, z: (sol.v.x * s + sol.v.z * c) * k }, true);
@@ -1121,12 +1121,13 @@ function applyInput(pl, a) {
     pl.hitDepth = Number.isFinite(a.sw[2]) ? clamp(a.sw[2], 0, 1) : null;
     pl.hitQ = ['perfect', 'early', 'late'].includes(a.sw[3]) ? a.sw[3] : '';
     pl.hitBuf = Number.isFinite(a.sw[4]) ? clamp(a.sw[4], 0.2, 1.6) : 0.55; // an early swipe waits for the ball
+    pl.hitAcc = Number.isFinite(a.sw[5]) ? clamp(a.sw[5], 0, 1) : pl.hitQ === 'perfect' ? 1 : pl.hitQ ? 0 : 0.75; // 1 = released on green: the shot goes exactly where you swiped
   }
 }
 function localInput(a) {
   if (NET.role === 'client') { // the session creator's screen runs the match: send it there
     if (a.tap) NET.room?.presence({ tap: { s: ++NET.inSeq, x: Math.round(a.tap[0] * 100) / 100, z: Math.round(a.tap[1] * 100) / 100 } }).catch(() => {});
-    if (a.sw) NET.room?.presence({ sw: { s: ++NET.inSeq, a: Math.round(a.sw[0] * 100) / 100, k: a.sw[1], d: a.sw[2] ?? null, q: a.sw[3] ?? '', b: a.sw[4] ?? null } }).catch(() => {});
+    if (a.sw) NET.room?.presence({ sw: { s: ++NET.inSeq, a: Math.round(a.sw[0] * 100) / 100, k: a.sw[1], d: a.sw[2] ?? null, q: a.sw[3] ?? '', b: a.sw[4] ?? null, c: a.sw[5] ?? null } }).catch(() => {});
   } else applyInput(me, a);
 }
 addEventListener('keydown', e => {
@@ -1185,13 +1186,13 @@ const endSwipe = e => {
   const s = readSwipe(e.clientX, e.clientY, e.timeStamp);
   if (!s) { sw.pts = []; return; }
   // timing, judged on this screen so lag in a session never changes it: release just before the ball arrives
-  let q = '', hold = 0.55;
+  let q = '', hold = 0.55, acc = 0.75;
   if (G.state === 'rally' && INC) {
-    if (INC.tArr === null) { q = 'late'; hold = 0.3; }
-    else { q = INC.tArr > PERFECT ? 'early' : 'perfect'; hold = Math.min(1.6, INC.tArr + 0.35); }
+    if (INC.tArr === null) { q = 'late'; hold = 0.3; acc = 0; }
+    else { q = INC.tArr > PERFECT ? 'early' : 'perfect'; hold = Math.min(1.6, INC.tArr + 0.35); acc = clamp(1 - (INC.tArr - PERFECT) / 1.25, 0, 1); } // accuracy climbs as the ring closes, full on green
     say(q === 'perfect' ? 'Perfect!' : q === 'early' ? 'Early' : 'Late', 0.7, true);
   }
-  localInput({ sw: [s.aim, s.kind, s.depth, q, hold] });
+  localInput({ sw: [s.aim, s.kind, s.depth, q, hold, Math.round(acc * 100) / 100] });
   sw.fade = 1; $('hint').style.opacity = 0;
 };
 $('c').addEventListener('pointerup', endSwipe); $('c').addEventListener('pointercancel', e => { if (e.pointerId === sw.id) { sw.id = null; sw.pts = []; aimMark.visible = riskDisc.visible = false; } });
@@ -1568,7 +1569,7 @@ function takeInput(p) { // a player's latest tap and swing, each numbered so it 
   const pl = players.find(q => q.active && q.peer === p.peer); if (!pl) return;
   const s = NET.seqs[p.peer] ||= { t: 0, w: 0 }, pr = p.presence;
   if (pr.tap && +pr.tap.s > s.t) { s.t = +pr.tap.s; applyInput(pl, { tap: [+pr.tap.x, +pr.tap.z] }); }
-  if (pr.sw && +pr.sw.s > s.w) { s.w = +pr.sw.s; applyInput(pl, { sw: [+pr.sw.a, pr.sw.k, pr.sw.d === null ? NaN : +pr.sw.d, pr.sw.q, pr.sw.b === null ? NaN : +pr.sw.b] }); }
+  if (pr.sw && +pr.sw.s > s.w) { s.w = +pr.sw.s; applyInput(pl, { sw: [+pr.sw.a, pr.sw.k, pr.sw.d === null ? NaN : +pr.sw.d, pr.sw.q, pr.sw.b === null ? NaN : +pr.sw.b, pr.sw.c == null ? NaN : +pr.sw.c] }); }
 }
 const r2 = v => Math.round(v * 100) / 100;
 function makeSnap() {
@@ -1874,10 +1875,11 @@ renderer.setAnimationLoop(() => {
           const kind = hk === 'drive' ? (smash ? 'smash' : G.shot === 1 ? 'return' : 'drive') : hk === 'lob' ? (G.shot === 1 ? 'return' : 'lob') : hk === 'drop' || near ? 'dink' : 'lob';
           const q = pl.hitQ, perfect = q === 'perfect'; // timing: perfect is faster and on target
           const d = Math.hypot(bp.x - pl.pos.x, bp.z - pl.pos.y), stretch = d > REACH, pop = stretch && !perfect; // a stretch needs perfect timing, else it is a mistake
-          const err = pop ? 0.1 : Math.max(0, Math.abs(Math.min(d, REACH) - 0.55) - 0.2) * 1.5 + (perfect ? 0 : q ? 0.6 : 0.15); // a perfect stretch plays the shot you swiped
+          const n = 1 - (pl.hitAcc ?? 0.75); // scatter shrinks to nothing as the release reaches green
+          const err = pop ? 0.1 : (Math.max(0, Math.abs(Math.min(d, REACH) - 0.55) - 0.2) * 1.5 + 0.6) * n; // a perfect stretch plays the shot you swiped
           if (pop) { const r = Math.random(), mk = r < 0.6 ? 'pop' : r < 0.8 ? 'net' : 'out'; // a mistake: pop up, net, or long/wide
             pl.hitBuf = 0; hit(pl, mk, pl.aim ?? 0, err, stretch && mk === 'pop' ? 0.2 : null); pl.aim = null; }
-          else { pl.hitBuf = 0; if (stretch) pl.stretchHit = (pl.stretchHit || 0) + 1; hit(pl, kind, (pl.aim ?? 0) + gauss() * (perfect ? 0.1 : 0.4), err, kind === 'smash' ? null : pl.hitDepth ?? null, perfect); pl.aim = null; }
+          else { pl.hitBuf = 0; if (stretch) pl.stretchHit = (pl.stretchHit || 0) + 1; hit(pl, kind, (pl.aim ?? 0) + gauss() * 0.4 * n, err, kind === 'smash' ? null : pl.hitDepth ?? null, perfect, n); pl.aim = null; }
         }
       } else if (pl.plan && !pl.plan.letGo && G.needBounce !== pl.team && !(G.bounces === 0 && inKitchen(pl.pos.y))
         && (bp.y > 0.35 || (G.bounces === 1 && ballBody.linvel().y < 0))) { // wait for a good contact height unless it is about to bounce twice

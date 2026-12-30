@@ -31,27 +31,66 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #msg{position:absolute;top:22%;left:50%;transform:translateX(-50%);font:italic 800 clamp(26px,4vw,44px) "Barlow Condensed",sans-serif;text-shadow:0 3px 18px #000c;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;width:max-content;max-width:92%}
 .bar{top:14px;bottom:auto;left:auto;right:14px;transform:none}
 .bar button{min-height:36px;font-size:14px;padding:0 10px}
-#intro{position:absolute;inset:0;display:grid;place-items:center;background:#05060acc;padding:16px}
-#intro[hidden]{display:none}
-.card{background:var(--panel);border-radius:12px;padding:24px 28px;max-width:440px;box-shadow:0 20px 60px #000a}
-.card h1{margin:0;font:italic 800 48px/1.05 "Barlow Condensed",sans-serif;color:var(--acc)}
-.card p{margin:4px 0 14px;color:#c9cbe0}
-.card ul{margin:0 0 18px;padding-left:18px;line-height:1.6}
-.card b{color:#ffb37a;margin-right:6px}
-#play{background:var(--acc);color:#141a33;font-size:20px;font-weight:700;width:100%}
-.card{max-height:calc(100% - 8px);overflow:auto;width:100%}
-.card h2{font:700 18px "Barlow Condensed",sans-serif;margin:18px 0 0;color:#c9cbe0}
-.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
-#codeIn{font:600 18px "Barlow Condensed",sans-serif;background:#ffffff12;color:var(--ink);border:1px solid #ffffff30;border-radius:7px;min-height:44px;padding:0 12px;text-transform:uppercase;letter-spacing:.15em;flex:2}
-.list{display:grid;gap:6px;margin-top:10px}.list button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left}
-.note{font-size:14px;color:#9a9db8;margin:10px 0 0}
-.code{font-size:20px;margin:6px 0 0}.code b{color:var(--acc);letter-spacing:.15em;font-size:30px;margin:0 6px}
-.teams{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.teams h3{margin:8px 0 6px;font-size:16px}
-.teams ol{margin:0;padding:0;list-style:none;display:grid;gap:6px}.teams button{width:100%;text-align:left;font-size:15px}
-.teams button[aria-pressed=true]{outline:2px solid var(--acc)}.teams button:disabled{opacity:1;cursor:default}
-#copyLink{width:100%;margin-top:8px}
-#startBtn{background:var(--acc);color:#141a33}#startBtn:disabled{opacity:.4}
-details{margin-top:16px;color:#c9cbe0}summary{cursor:pointer;font-weight:700;min-height:32px}
+/* front end: a full-screen menu; the players pose in the canvas behind it (see "front end" in the script) */
+#stage:has(#intro:not([hidden])) :is(.sb,.hint,.bar,#msg,#tags,#kmh,#trail){display:none}
+#intro{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr auto;overflow:auto;padding:calc(28px + env(safe-area-inset-top)) max(24px,4vw) calc(20px + env(safe-area-inset-bottom));gap:20px}
+#intro[hidden],#intro [hidden]{display:none}
+#intro header{display:flex;align-items:center;justify-content:space-between}
+#intro header img{height:clamp(40px,7vh,60px)}
+#intro main{align-self:center;width:min(52vw,820px)}
+#intro h1{margin:0;font:italic 800 clamp(44px,8.5vh,88px)/.95 "Barlow Condensed",sans-serif}
+#introSub{margin:6px 0 clamp(12px,2.6vh,24px);font-size:20px;color:#c9cbe0}
+#intro footer{display:flex;align-items:center;gap:24px;min-height:44px;color:#c9cbe0}
+#intro footer .note{margin:0;font-size:16px;color:inherit}
+kbd{font:700 14px "Barlow Condensed",sans-serif;border:1px solid #ffffff59;border-radius:3px;padding:1px 7px;margin-right:6px}
+#menuMain{display:grid;grid-template-columns:1.15fr 1fr;gap:10px}
+#netBox{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#netBox:disabled{opacity:.45}#netBox:disabled *{cursor:default}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;min-height:clamp(104px,20vh,180px);padding:14px 16px;border-radius:3px;background:#1d2752;color:var(--ink);font-size:16px;line-height:1.25;transition:background .12s,color .12s,transform .12s}
+.tile b{font:italic 800 clamp(24px,3.6vh,34px)/1 "Barlow Condensed",sans-serif;margin-bottom:4px}
+.tile small{font-size:16px;font-weight:500;color:#c9cbe0;transition:color .12s}
+#play{background:var(--acc);color:#141a33;padding:20px 22px}#play small{color:#141a33;font-size:19px}#play b{font-size:clamp(40px,8.5vh,80px);line-height:.9;margin-bottom:8px}
+button.tile:focus,button.tile:focus-visible,#play:focus{background:#fff;color:#141a33;outline:4px solid var(--acc);outline-offset:0;transform:scale(1.025);z-index:1}
+#play:focus{outline-color:#fff;background:var(--acc)}
+.tile:focus small{color:#3d4569}#play:focus small{color:#141a33}
+.join{grid-column:1/-1;gap:10px}.join b{margin:0}
+.row{display:flex;gap:8px;width:100%}.row>*{flex:1}
+#helpBtn{flex:none}
+#intro button:not(.tile){border-radius:3px;font-size:18px;background:#2b3769}
+#intro button:not(.tile):focus{outline:3px solid #fff}
+#codeIn{font:700 20px "Barlow Condensed",sans-serif;background:#0b1029;color:var(--ink);border:1px solid #ffffff4d;border-radius:3px;min-height:44px;padding:0 12px;text-transform:uppercase;flex:2}#codeIn:focus{outline:3px solid #fff}#codeIn::placeholder{text-transform:none;font-weight:500;color:#a9aecb}
+.list{display:grid;gap:6px;width:100%;max-height:108px;overflow:auto}.list button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left}
+.note{font-size:16px;color:#c9cbe0;margin:0}
+#menuRoom{display:grid;gap:14px}
+#menuMode h1,#menuPick h1{margin-bottom:clamp(10px,2.4vh,20px)}#menuPick h1{font-size:clamp(38px,7vh,64px)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}.modes .tile{min-height:clamp(120px,34vh,280px)}.modes b{font-size:clamp(36px,7vh,64px)}
+#intro .teams .slot{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 6px;min-height:60px;line-height:1.15}.slot small{display:block;font-size:15px;font-weight:500;color:#c9cbe0}
+#intro .slot[aria-pressed=true] small{color:#141a33}
+.slot canvas{width:48px;height:48px;border-radius:2px;flex:none}
+.cards{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:10px 0}
+#intro .cards button{padding:0;overflow:hidden;line-height:1.15;padding-bottom:8px;text-align:center;font-weight:700;background:#1d2752}.cards canvas{display:block;width:100%;height:auto;aspect-ratio:1.25;object-fit:cover;object-position:50% 0;margin-bottom:6px}.cards small{display:block;font-size:15px;font-weight:500;color:#c9cbe0}
+#intro .cards button[aria-pressed=true]{background:var(--acc);color:#141a33}#intro .cards [aria-pressed=true] small{color:#141a33}
+#menuPick[aria-busy=true] :is(.slot,.cards button:not(.wait),#vsStart){opacity:.4;pointer-events:none}
+#intro #vsStart{background:var(--acc);color:#141a33;font-weight:700;flex:2}
+.code{font-size:22px;margin:0}.code b{color:var(--acc);font:italic 800 48px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;margin:0 8px}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}.teams>div{background:#1d2752;border-top:6px solid #d8262f;padding:14px 16px 16px;border-radius:3px}.teams>div+div{border-color:#18b8a8}.teams h3{margin:0 0 10px;font:italic 800 28px/1 "Barlow Condensed",sans-serif}
+.teams ol{margin:0;padding:0;list-style:none;display:grid;gap:6px}.teams button{width:100%;text-align:left}
+#intro .teams button[aria-pressed=true]{background:var(--acc);color:#141a33}.teams button:disabled{cursor:default}
+#intro #startBtn{background:var(--acc);color:#141a33;font-weight:700}#startBtn:disabled{opacity:.4}
+#help{color:var(--ink);background:#111838;border:0;padding:max(28px,5vh) max(24px,8vw);width:100%;height:100%;max-width:none;max-height:none;overflow:auto}
+#help h2{margin:0 0 20px;font:italic 800 clamp(40px,8vh,72px)/1 "Barlow Condensed",sans-serif}
+#help dl{display:grid;grid-template-columns:max-content minmax(0,62ch);gap:12px 28px;margin:0 0 28px;font-size:19px}#help dt{font:italic 800 22px/1.25 "Barlow Condensed",sans-serif;color:var(--acc)}#help dd{margin:0}
+#intro #help button{background:var(--acc);color:#141a33;border-radius:3px;font-size:20px;font-weight:700;padding:0 28px}
+@media(prefers-reduced-motion:no-preference){#menuMain:not([hidden]) .tile{animation:tileIn .35s cubic-bezier(.2,.8,.2,1) backwards}#netBox .tile{animation-delay:.07s!important}#netBox .join{animation-delay:.14s!important}}
+@keyframes tileIn{from{opacity:0;transform:translateX(-28px)}}
+@media(pointer:coarse){.keys{display:none}}
+@media(max-width:900px) and (orientation:portrait){
+  #intro main{align-self:end;width:100%}#menuMain{grid-template-columns:1fr}
+  #intro{gap:12px;padding-inline:16px;background:linear-gradient(#11183800 22%,#111838 36%)}#intro header img{height:34px}.tile{min-height:88px}.modes .tile{min-height:170px}.modes b{font-size:36px}.cards{gap:5px;grid-template-columns:repeat(3,1fr)}.cards canvas{grid-row:span 2;aspect-ratio:.9;margin:0}#intro .cards button{font-size:16px;display:grid;grid-template-columns:44px 1fr;column-gap:5px;padding:0;text-align:left;align-items:end}#intro .cards small{align-self:start}#intro .cards small{font-size:13px}#intro .teams .slot{gap:8px;font-size:16px}.teams:has(.slot)>div{padding:10px 8px 8px}#play{min-height:124px}#play b{font-size:44px}
+  #intro footer{gap:12px}.keys{display:none}
+  #introSub{font-size:18px}#help dl{grid-template-columns:1fr;gap:2px}#help dd{margin-bottom:12px}
+}
+@media(max-height:480px){.keys{display:none}#intro{gap:8px;padding-top:12px;padding-bottom:8px}#intro header{position:absolute;right:24px;top:12px}#intro header img{height:32px}.tile{min-height:72px;padding:10px 12px}#introSub{margin-bottom:8px;font-size:16px}}
 .hint{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);font:700 15px "Barlow Condensed",sans-serif;color:#fffc;background:#0b0e1c99;padding:4px 12px;border-radius:20px;pointer-events:none;transition:opacity .4s;white-space:nowrap}
 #trail{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
 .sb .t{position:relative}.st{position:absolute;left:8px;right:8px;bottom:1px;height:3px;border-radius:2px;background:#ffffff26;overflow:hidden}.st b{display:block;height:100%;width:100%;background:#3ee07a;transition:width .3s,background .3s}
@@ -86,41 +125,63 @@ details{margin-top:16px;color:#c9cbe0}summary{cursor:pointer;font-weight:700;min
   <div id="tags" aria-hidden="true"></div><div id="kmh" aria-live="off"></div>
   <div class="hint" id="hint">Swipe to hit · release on green</div>
   <div id="intro">
-    <div class="card">
+    <header><img src="ccpl-logo.png" alt="Terminus CCPL HYD"></header>
+    <main>
       <h1 id="introTitle">Pickleball</h1>
       <p id="introSub">First to 11, win by 2 · only the serving side scores</p>
       <div id="menuMain">
-        <button id="play">Play vs computer</button>
-        <div id="netBox" hidden>
-          <h2>Play with friends</h2>
-          <div class="row"><button id="mkSingles">New singles</button><button id="mkDoubles">New doubles</button></div>
-          <form class="row" id="joinForm"><input id="codeIn" placeholder="Session code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Session code"><button>Join</button></form>
-          <div id="openList" class="list" aria-live="polite"></div>
+        <button id="play" class="tile" data-cast="0,1"><b>Play vs computer</b><small>Singles or doubles, you pick the players</small></button>
+        <fieldset id="netBox" disabled aria-label="Play with friends">
+          <button id="mkSingles" class="tile" data-cast="0,2"><b>Online singles</b><small>One against one</small></button>
+          <button id="mkDoubles" class="tile" data-cast="0,1,2,3"><b>Online doubles</b><small>Two against two</small></button>
+          <div class="tile join"><b>Join a friend</b>
+            <form class="row" id="joinForm"><input id="codeIn" placeholder="Code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Session code"><button>Join</button></form>
+            <div id="openList" class="list" aria-live="polite"></div>
+          </div>
+        </fieldset>
+      </div>
+      <div id="menuMode" hidden>
+        <h1>Play vs computer</h1>
+        <div class="modes">
+          <button id="vsSingles" class="tile" data-cast="0,2"><b>Singles</b><small>You against one opponent</small></button>
+          <button id="vsDoubles" class="tile" data-cast="0,1,2,3"><b>Doubles</b><small>You and a partner against two</small></button>
         </div>
-        <p class="note" id="netNote">Checking for live play…</p>
+        <button data-back="main">Back</button>
+      </div>
+      <div id="menuPick" hidden>
+        <h1>Choose players</h1>
+        <div class="teams"><div><h3>Red Hawks</h3><ol id="pA"></ol></div><div><h3>Teal Tide</h3><ol id="pB"></ol></div></div>
+        <div class="cards" id="cards"></div>
+        <div class="row"><button id="vsStart">Start match</button><button data-back="mode">Back</button></div>
       </div>
       <div id="menuRoom" hidden>
         <p class="code">Code <b id="roomCode"></b> <span id="roomMode"></span></p>
         <p class="note" id="roomHint"></p>
         <div class="teams"><div><h3>Red Hawks</h3><ol id="lA"></ol></div><div><h3>Teal Tide</h3><ol id="lB"></ol></div></div>
         <p class="note" id="waitList"></p>
-        <div class="row"><button id="startBtn">Start</button><button id="leaveBtn">Leave</button></div>
-        <button id="copyLink">Copy invite link</button>
+        <div class="row"><button id="startBtn">Start match</button><button id="copyLink">Copy invite link</button><button id="leaveBtn">Leave</button></div>
         <p class="note" id="webAlt" hidden>Friends without a Claude account? Start the session on the <a href="https://reasonsolutions.github.io/pickleball/" target="_blank" rel="noopener">web version</a> instead: anyone can join there.</p>
       </div>
-      <details><summary>How to play</summary>
-      <ul>
-        <li><b>Run</b> you drift toward the ball at half speed; tap the court to sprint to a spot (keys: arrows / WASD)</li>
-        <li><b>Move</b> your player runs to the ball · tap the court to go somewhere else</li>
-        <li><b>Hit</b> swipe up: left or right aims, length sets depth · the marker shows where it lands</li>
-        <li><b>Short swipe</b> a dink or drop · <b>fast</b> a drive · <b>long and slow</b> a lob</li>
-        <li><b>Timing</b> release as the white ring turns green for a Perfect shot</li>
-        <li><b>Serve</b> swipe up · keys: J / Space drive, K / Shift soft</li>
-        <li>Let the serve and the return bounce. No volleys in the kitchen, and don't run into it right after one.</li>
-        <li><b>Scoring</b> only the serving team scores. The call is the serving team's score, the other team's, then server 1 or 2</li>
-        <li><b>Serving</b> win and you keep serving from the other side; lose and your partner serves, then the other team · dots by the team name: one for the first server, two for the second</li>
-      </ul></details>
-    </div>
+    </main>
+    <footer>
+      <button id="helpBtn">How to play</button>
+      <p class="note" id="netNote" aria-live="polite">Checking for live play…</p>
+      <span class="keys"><kbd>Arrows</kbd>Move</span><span class="keys"><kbd>Enter</kbd>Select</span>
+    </footer>
+    <dialog id="help" aria-labelledby="helpTitle"><h2 id="helpTitle">How to play</h2>
+      <dl>
+        <dt>Run</dt><dd>You drift toward the ball at half speed; tap the court to sprint to a spot (keys: arrows / WASD).</dd>
+        <dt>Move</dt><dd>Your player runs to the ball · tap the court to go somewhere else.</dd>
+        <dt>Hit</dt><dd>Swipe up: left or right aims, length sets depth · the marker shows where it lands.</dd>
+        <dt>Shots</dt><dd>A short swipe is a dink or drop, a fast one a drive, a long and slow one a lob.</dd>
+        <dt>Timing</dt><dd>Release as the white ring turns green for a Perfect shot.</dd>
+        <dt>Serve</dt><dd>Swipe up · keys: J / Space drive, K / Shift soft.</dd>
+        <dt>Kitchen</dt><dd>Let the serve and the return bounce. No volleys in the kitchen, and don't run into it right after one.</dd>
+        <dt>Scoring</dt><dd>Only the serving team scores. The call is the serving team's score, the other team's, then server 1 or 2.</dd>
+        <dt>Serving</dt><dd>Win and you keep serving from the other side; lose and your partner serves, then the other team · dots by the team name: one for the first server, two for the second.</dd>
+      </dl>
+      <form method="dialog"><button>Back</button></form>
+    </dialog>
   </div>
   <div id="load">Setting up the court…</div>
 </div>
@@ -473,7 +534,7 @@ for (const z of [-4.5, 4.5]) {
   sp.position.set(0, 11, z); sp.target.position.set(0, 0, z); scene.add(sp, sp.target);
 }
 
-// ---------- players: Mixamo humans (Ch38, Ch02) with motion-captured tennis strokes ----------
+// ---------- players: Mixamo-rigged humans with motion-captured tennis strokes ----------
 // elongated paddle (about 42 cm long): 19 x 27 cm carbon face tapering into the throat, coloured edge guard, 14 cm white grip
 function paddle(guard) {
   const grp = new THREE.Group();
@@ -509,23 +570,19 @@ gl.register(parser => { parser.textureLoader = new THREE.TextureLoader(parser.op
 const loadBody = (url, onProgress) => new THREE.FileLoader().setResponseType('json').loadAsync(url, onProgress)
   .then(j => gl.parseAsync(Uint8Array.from(atob(j.glb), c => c.charCodeAt(0)).buffer, ''));
 const joinNote = (location.hash.match(/join[=-]([a-z0-9]{5})/i) || [])[1]; // an invite link: say so while the game downloads
-const prog = (k, total) => e => { got[k] = e.loaded; $('load').textContent = `Loading players… ${(Object.values(got).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} of 30 MB` + (joinNote ? ` · then joining session ${joinNote.toUpperCase()}` : ''); };
-// bodies: the two Mixamo characters as glTF JSON (textures and geometry embedded, so public links can load them);
+const prog = k => e => { got[k] = e.loaded; $('load').textContent = `Loading players… ${(Object.values(got).reduce((a, b) => a + b, 0) / 1048576).toFixed(0)} of 25 MB` + (joinNote ? ` · then joining session ${joinNote.toUpperCase()}` : ''); };
+// bodies: the characters as glTF JSON (textures and geometry embedded, so public links can load them);
 // motion.json: idle / walk / run / crouch clips from three.js's Xbot sample, rotations and hip height only
-const [motion, p150, p151, p152, p153, strokeJson] = await Promise.all([ // the line judges (13 MB) load afterwards, so slow connections get in sooner
-  fetch('motion.json').then(r => r.json()), loadBody('p150.json', prog('c')),
-  loadBody('p151.json', prog('d')), loadBody('p152.json', prog('e')), loadBody('p153.json', prog('f')),
-  fetch('strokes.json').then(r => r.json()),
+const BASE = ['p150', 'p152', 'nikhil', 'p153']; // the default line-up; the other characters download when picked
+const [motion, strokeJson, ...base] = await Promise.all([
+  fetch('motion.json').then(r => r.json()), fetch('strokes.json').then(r => r.json()), ...BASE.map(k => loadBody(k + '.json', prog(k))),
 ]);
-// p150–p153: built from player photos, in their own kits and shoes; ch38 stays for the line judges
-const models = { p150: p150.scene, p151: p151.scene, p152: p152.scene, p153: p153.scene };
-for (const g of [p150, p151, p152, p153]) g.scene.getObjectByName('mixamorigHips').parent.scale.setScalar(0.01); // these rigs came from Mixamo without the cm→m scale ch38 carries
 const xbotClips = motion.clips.map(j => THREE.AnimationClip.parse(j));
 // forehand, backhand, overhead cut from the tennis mocap; contact = seconds from clip start to ball strike
 const strokes = Object.fromEntries(strokeJson.map(j => [j.name, Object.assign(THREE.AnimationClip.parse(j), { contact: j.contact - 0.08 })]));
 const upper = Object.fromEntries(Object.entries(strokes).map(([k, c]) => [k, new THREE.AnimationClip(k + 'U', c.duration, c.tracks.filter(t => !/(Hips|Leg|Foot|Toe\w*)\./.test(t.name)))])); // same swing, legs and hips left to the run
 // Xbot's bones all rest at identity, Mixamo bodies keep real joint orientations: local = inv(parentRestWorld) · q · restWorld
-// Xbot rests in a T-pose; p151–p153 rest in an A-pose, so their arm rests are first swung out level (else the arm swing crosses the chest)
+// Xbot rests in a T-pose; the rest stand in an A-pose, so their arm rests are first swung out level (else the arm swing crosses the chest)
 function tRest(bone) {
   const r = bone.getWorldQuaternion(new THREE.Quaternion()), m = bone.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/);
   const kid = m && bone.children.find(c => /(ForeArm|Hand|Middle1)$/.test(c.name));
@@ -552,7 +609,12 @@ const clipsOf = model => {
   c.ready = THREE.AnimationUtils.subclip(c.sneak_pose, 'ready', 2, 3, 30);
   return c;
 };
-const clipsFor = Object.fromEntries(Object.entries(models).map(([name, model]) => [name, clipsOf(model)]));
+const models = {}, clipsFor = {};
+function addModel(name, g) { // characters are built from player photos, in their own kits and shoes
+  g.scene.getObjectByName('mixamorigHips').parent.scale.setScalar(0.01); // these rigs are in centimetres
+  models[name] = g.scene; clipsFor[name] = clipsOf(g.scene);
+}
+BASE.forEach((k, i) => addModel(k, base[i]));
 // paddle arm while standing: aim each bone's axis (towards its child joint) at a direction in the player's own frame (+z forward, -x = player's right)
 // ready position: both hands in front at chest height, paddle head up, elbows bent and relaxed
 const ARM = { up: [-0.12, -0.9, 0.35], fore: [0.55, 0.05, 0.85], hand: [0.35, 0.8, 0.45] };
@@ -568,46 +630,6 @@ function aim(bone, dir, yawQ, k) {
   _q.premultiply(_d);
   bone.parent.getWorldQuaternion(_p).invert();
   bone.quaternion.copy(_p.multiply(_q));
-}
-// court shoe in the armature's centimetre rest space, centred on the foot: coral outsole, white midsole, navy upper with a white side stripe
-const SH = { z0: -10.2, z1: 18.6, xc: 16.4 };
-const shoeW = z => THREE.MathUtils.lerp(8.6, 10.6, THREE.MathUtils.smoothstep(z, -6, 9)) - Math.max(0, z - 12) * 0.22;
-const shoeH = z => z < 0 ? 9.6 : z < 9 ? THREE.MathUtils.lerp(9.6, 5, z / 9) : THREE.MathUtils.lerp(5, 3.2, (z - 9) / 9.6);
-let shoeParts;
-function shoeGeometry() {
-  if (shoeParts) return shoeParts;
-  const L = SH.z1 - SH.z0, zc = (SH.z0 + SH.z1) / 2, end = z => Math.sqrt(Math.max(0, 1 - ((z - zc) / (L / 2)) ** 6));
-  const sole = (inset, top, depth, color) => {
-    const pts = [];
-    for (let i = 0; i <= 40; i++) { const z = SH.z0 + inset + (L - 2 * inset) * i / 40; pts.push(new THREE.Vector2(shoeW(z) / 2 * end(z) - inset, z)); }
-    for (let i = 40; i >= 0; i--) pts.push(new THREE.Vector2(-pts[i].x, pts[i].y));
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.25, bevelSegments: 2 });
-    g.rotateX(Math.PI / 2); g.translate(0, top, 0); // extrudes downward from `top`
-    return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.75 }));
-  };
-  // upper: elliptical arch swept heel→toe, closing at both tips
-  const NU = 90, NV = 36, pos = [], c = [], idx = [], col = new THREE.Color();
-  for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) {
-    const z = SH.z0 + 0.3 + (L - 0.6) * i / NU, v = Math.PI * j / NV, k = end(z), w = shoeW(z) / 2 - 0.15;
-    const x = Math.cos(v) * w * k, y = 2.9 + Math.sin(v) * shoeH(z) * Math.sqrt(k);
-    pos.push(x, y, z);
-    const stripe = Math.abs(x) > w * 0.55 && z > -5 && z < 10 && Math.abs(y - (3.6 + (z + 5) * 0.32)) < 0.75;
-    const lace = Math.abs(x) < w * 0.22 && z > 1 && z < 11.5 && Math.floor(z / 1.25) % 2 === 0;
-    col.set(stripe || lace ? '#f2f2ef' : Math.sin(v) > 0.9 && z < 0.5 ? '#24508a' : '#17345c').toArray(c, c.length);
-    if (i < NU && j < NV) { const a = i * (NV + 1) + j, b = a + NV + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-  }
-  const up = new THREE.BufferGeometry(); up.setIndex(idx); up.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  up.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); up.computeVertexNormals();
-  const upper = new THREE.Mesh(up, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
-  return shoeParts = [sole(0, 1.1, 0.85, '#ff5a3c'), sole(0.15, 3, 1.6, '#f4f4f2'), upper];
-}
-function addShoes(body, bones) {
-  body.updateMatrixWorld(true);
-  for (const [side, sx] of [['Right', -1], ['Left', 1]]) {
-    const foot = bones[side + 'Foot'], place = new THREE.Matrix4().makeTranslation(sx * SH.xc, 0, 0).multiply(new THREE.Matrix4().makeScale(-sx, 1, 1)); // left shoe is the mirror image
-    const m = new THREE.Matrix4().copy(foot.matrixWorld).invert().multiply(bones.Hips.parent.matrixWorld).multiply(place);
-    for (const part of shoeGeometry()) { const s = part.clone(); s.matrixAutoUpdate = false; s.matrix.copy(m); s.castShadow = s.receiveShadow = true; foot.add(s); }
-  }
 }
 // team-coloured light along the silhouette, strongest from above, like arena rim lights (rimLight term from gokayfem/shader-skills, MIT)
 function edgeLit(mat, color, power) {
@@ -628,13 +650,10 @@ function makePlayer(o) {
   body.traverse(n => {
     if (n.isSkinnedMesh) {
       n.castShadow = n.receiveShadow = true; n.frustumCulled = false;
-      if (n.name === 'Ch38_Shoes') n.visible = false; // football boots: replaced by court shoes below
-      if (o.shirt && /Shirt/.test(n.name)) { n.material = n.material.clone(); n.material.color.set(o.shirt); } // white kit, tinted per team
       if (o.paddle) n.material = edgeLit(n.material, o.paddle, 1.3);
     }
     if (n.isBone) bones[n.name.replace('mixamorig', '')] = n;
   });
-  if (o.model === 'ch38') addShoes(body, bones);
   const pad = o.paddle ? paddle(o.paddle) : null;
   if (pad) {
     pad.scale.setScalar(100); // hand bone lives in the armature's centimetre space
@@ -664,13 +683,13 @@ function makePlayer(o) {
   return { root, bones, mixer, act, pad, fingers };
 }
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
-function animate(pl, dt) {
+function animate(pl, dt, ready = 0.9) {
   const s = pl.speed, { act, bones } = pl.m, dir = pl.back ? -1 : 1; // retreating: the run cycle plays backwards as a backpedal
   const toWalk = smooth(0.15, 1.4, s), toRun = smooth(1.6, 3.4, s);
   act.idle.setEffectiveWeight(1 - toWalk);
   act.walk.setEffectiveWeight(toWalk * (1 - toRun));
   act.run.setEffectiveWeight(toRun);
-  act.ready.setEffectiveWeight((1 - toWalk) * 0.9); // knees bent, weight forward
+  act.ready.setEffectiveWeight((1 - toWalk) * ready); // knees bent, weight forward
   act.walk.setEffectiveTimeScale(dir * THREE.MathUtils.clamp(s / 1.4, 0.7, 1.4));
   act.run.setEffectiveTimeScale(dir * THREE.MathUtils.clamp(s / 3.6, 0.85, 1.25));
   // mocap stroke: fade in fast, hold through contact, fade out over the follow-through
@@ -756,10 +775,10 @@ const teams = [
   { name: 'Red Hawks', side: 1, shirt: '#c8202b', paddle: '#e8323c' },
   { name: 'Teal Tide', side: -1, shirt: '#139e92', paddle: '#2fd0c0' },
 ];
-// you (150) and your partner (152) against 151 and 153; singles uses seats 0 and 2
+// you (150) and your partner (152) against nikhil and 153; singles uses seats 0 and 2
 const roster = [
   { team: 0, model: 'p150', lane: 1, first: true }, { team: 0, model: 'p152', lane: -1 }, // first: the team's starting server, on its right side when its score is even
-  { team: 1, model: 'p151', lane: -1, first: true }, { team: 1, model: 'p153', lane: 1 },
+  { team: 1, model: 'nikhil', lane: -1, first: true }, { team: 1, model: 'p153', lane: 1 },
 ];
 const players = roster.map((r, i) => {
   const T = teams[r.team];
@@ -767,11 +786,22 @@ const players = roster.map((r, i) => {
   scene.add(m.root);
   const faceYaw = T.side === 1 ? Math.PI : 0;
   m.root.rotation.y = faceYaw;
-  return { m, i, team: r.team, side: T.side, first: !!r.first, lane: r.lane, faceYaw, pos: new THREE.Vector2(r.lane * 1.5, T.side * 6), vel: new THREE.Vector2(), target: new THREE.Vector2(r.lane * 1.5, T.side * 6), speed: 0, stroke: null, strokeT0: 0, plan: null, active: true, human: false, peer: null, tap: null, hitBuf: 0, hitKind: 'drive', aim: null };
+  return { m, i, model: r.model, team: r.team, side: T.side, first: !!r.first, lane: r.lane, faceYaw, pos: new THREE.Vector2(r.lane * 1.5, T.side * 6), vel: new THREE.Vector2(), target: new THREE.Vector2(r.lane * 1.5, T.side * 6), speed: 0, stroke: null, strokeT0: 0, plan: null, active: true, human: false, peer: null, tap: null, hitBuf: 0, hitKind: 'drive', aim: null };
 });
+// put a character in each seat: a body is built once per character and team (paddle and rim light carry the team colour), then reused
+const bodies = Object.fromEntries(players.map(p => [p.model + p.team, p.m]));
+function setLineup(line) {
+  const moved = players.filter((p, i) => p.model !== line[i]).map(p => ({ p, parent: p.m.root.parent, pos: p.m.root.position.clone(), rot: p.m.root.rotation.y, visible: p.m.root.visible }));
+  for (const { p } of moved) { // clear every changed seat first: partners can trade bodies
+    if (p.stroke) { p.m.act[p.stroke].stop(); p.stroke = null; }
+    p.m.root.removeFromParent();
+  }
+  for (const { p, parent, pos, rot, visible } of moved) {
+    p.model = line[p.i]; p.m = bodies[p.model + p.team] ??= makePlayer({ ...teams[p.team], model: p.model });
+    p.m.root.position.copy(pos); p.m.root.rotation.y = rot; p.m.root.visible = visible; parent.add(p.m.root);
+  }
+}
 let me = players[0]; // the player this screen controls (a session can seat you anywhere)
-// line judges in navy shirts, standing off each sideline
-const officials = [];
 // spectators: 12 seated people built in Blender with MPFB2 from its CC0 assets (vertex colours, ~1k triangles each); they load after the match starts
 const addCrowd = () => addCrowd.p ??= loadBody('crowd.json').then(g => {
   const kinds = []; g.scene.traverse(o => o.isMesh && kinds.push(o));
@@ -790,15 +820,6 @@ loadBody('arena.json').then(g => {
   many(geo('lens'), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5.6, 7) }), headM);
   many(geo('frame'), kitMat, [at(...SCREEN)]);
 }).catch(e => console.warn('arena kit not loaded', e)); // without it the simple seats and bare beams stand in
-const addOfficials = () => addOfficials.p ??= loadBody('ch38.json').then(g => { // background download once the game is playable
-  models.ch38 = g.scene; clipsFor.ch38 = clipsOf(g.scene);
-  for (const x of [-4.4, 4.4]) {
-    const z = x < 0 ? 0.7 : -0.7, m = makePlayer({ model: 'ch38', shirt: '#1f2738' });
-    m.root.position.set(x, 0, z); m.root.rotation.y = x > 0 ? -Math.PI / 2 : Math.PI / 2;
-    for (const k of ['walk', 'run', 'ready']) m.act[k].setEffectiveWeight(0);
-    scene.add(m.root); officials.push(m);
-  }
-}).catch(e => console.warn('line judges not loaded', e)); // without them the match plays the same
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 40), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85, depthWrite: false }));
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006; scene.add(ring);
 
@@ -948,7 +969,7 @@ function setupServe() {
 function endRally(winner, why) {
   if (G.state !== 'rally') return;
   const { point, ...next } = afterRally(G, G.score, winner, doubles());
-  if (point && G.human) G.score[winner]++; // the demo behind the menu doesn't keep score
+  if (point && G.human) G.score[winner]++; // only matches keep score
   Object.assign(G, next); G.toss = false; G.state = 'point'; G.timer = 1.9; cheer = 1.8;
   const [a, b] = G.score;
   if (Math.max(a, b) >= 11 && Math.abs(a - b) >= 2) { G.state = 'over'; G.timer = 2.2; }
@@ -1084,7 +1105,7 @@ function plan(T) {
 function basePos(q) {
   const bx = ballBody.translation().x;
   const z = G.atNet[q.team] ? q.side * (KIT + 0.45) : q.side * (HL - 0.2);
-  return [q.lane * 1.45 + bx * 0.25, z];
+  return [(doubles() ? q.lane * 1.45 : 0) + bx * 0.25, z]; // alone, hold the middle
 }
 
 // ---------- input: keyboard + touch ----------
@@ -1109,6 +1130,7 @@ function localInput(a) {
   } else applyInput(me, a);
 }
 addEventListener('keydown', e => {
+  if (!$('intro').hidden) return menuKey(e);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   keys.add(e.key.toLowerCase());
   if (e.repeat) return;
@@ -1280,17 +1302,90 @@ function setCam(m) {
   document.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === m));
 }
 document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => { setCam(b.dataset.cam); b.blur(); }));
-function restoreDemo() { // everyone back on court, computer-run (the demo behind the menu)
+function restoreDemo() { // everyone back on court, computer-run (between matches)
   players.forEach(p => { p.active = true; p.human = false; p.peer = null; p.tap = null; p.sta = 1; p.lane = roster[p.i].lane; p.m.root.visible = true; });
   me = players[0]; G.human = false;
 }
 function play() {
   try { actx ??= new AudioContext(); actx.resume(); } catch (e) {}
   restoreDemo(); me.human = true;
+  players.forEach(p => p.active = p.m.root.visible = SEATS[vs.mode].includes(p.i));
+  showMenu('main'); // where the result shows afterwards
   newMatch(); players.forEach(p => p.sta = 1);
   $('intro').hidden = true; setupServe();
 }
-$('play').addEventListener('click', play);
+$('play').addEventListener('click', () => showMenu('mode'));
+
+// ---------- player select, for matches against the computer ----------
+const vs = { mode: 'doubles', line: roster.map(r => r.model), slot: 0, wait: null }; // slot: the seat being filled; line covers all four seats; picking someone already seated swaps the two; wait: the character being downloaded
+const NAMES = { p150: 'Vivek', nikhil: 'Nikhil', p152: 'Dhruva', p153: 'Sam', vijaytej: 'Vijaytej', karunesh: 'Karunesh', heman: 'Heman' }, CAST = ['p150', 'p152', 'nikhil', 'p153', 'vijaytej', 'karunesh', 'heman'], shots = {};
+const EXTRA = { vijaytej: 5695419, karunesh: 5031747, heman: 6264091 }, pending = {}; // characters downloaded only when picked: file size in bytes (a compressed response hides it); their card portraits are saved pictures
+for (const k in EXTRA) { shots[k] = new Image(); shots[k].src = k + '.jpg'; }
+const cardNote = (model, text) => { const c = $('cards').children[CAST.indexOf(model)]; if (c) c.querySelector('small').textContent = text; };
+const fetchModel = model => pending[model] ??= loadBody(model + '.json', e => { if (vs.wait === model) cardNote(model, `Loading ${Math.min(99, Math.floor(e.loaded / EXTRA[model] * 100))}%`); })
+  .then(g => addModel(model, g)).catch(e => { delete pending[model]; throw e; }); // a failed download can be tried again
+function setWait(model) { vs.wait = model; $('menuPick').setAttribute('aria-busy', String(!!model)); }
+const roleOf = seat => vs.mode === 'singles' ? ['You', '', 'Opponent', ''][seat] : ['You', 'Partner', 'Opponent 1', 'Opponent 2'][seat];
+function takeShots() { // head shots of the default characters, drawn once from the live models
+  if (shots.p150) return;
+  if (!inMenu) switchScene(true); // opened before the first menu frame
+  const el = renderer.domElement, S = Math.min(el.width, el.height), cam = new THREE.PerspectiveCamera(2 * Math.atan(0.13 * el.height / S) * 180 / Math.PI, el.width / el.height, 0.1, 20), bg = studio.background, head = new THREE.Vector3();
+  studio.background = new THREE.Color(0x2b3769);
+  players.forEach(p => p.m.root.visible = false);
+  for (const model of BASE) {
+    const m = bodies[model + 0] ??= makePlayer({ ...teams[0], model }), p = { m };
+    studio.add(m.root); m.root.visible = true; m.root.position.set(0, 0, 0); m.root.rotation.y = 0;
+    posePlayer(p, 0); m.root.updateMatrixWorld(true); m.bones.Head.getWorldPosition(head);
+    cam.position.set(0, head.y + 0.05, head.z + 2); cam.lookAt(head.x, head.y + 0.03, head.z); renderer.render(studio, cam);
+    const c = shots[model] = document.createElement('canvas'); c.width = c.height = 320;
+    c.getContext('2d').drawImage(el, (el.width - S) / 2, (el.height - S) / 2, S, S, 0, 0, 320, 320);
+    m.root.visible = false; if (!players.some(q => q.m === m)) m.root.removeFromParent();
+  }
+  studio.background = bg; castNew = true;
+}
+function shotOf(model) {
+  const c = document.createElement('canvas'), s = shots[model], draw = () => c.getContext('2d').drawImage(s, 0, 0); c.width = c.height = 320;
+  if (s.complete === false) s.addEventListener('load', draw); else if (s.naturalWidth !== 0) draw(); // a picture that failed to load leaves the card plain
+  return c;
+}
+function renderPick() {
+  const seats = SEATS[vs.mode], el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  $('pA').replaceChildren(); $('pB').replaceChildren();
+  for (const s of seats) {
+    const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('span');
+    b.className = 'slot'; b.setAttribute('aria-pressed', String(s === vs.slot)); b.dataset.seat = s;
+    t.append(el('small', roleOf(s)), NAMES[vs.line[s]]); b.append(shotOf(vs.line[s]), t);
+    b.onclick = () => { if (vs.wait) return; vs.slot = s; renderPick(); $('cards').children[CAST.indexOf(vs.line[s])].focus(); };
+    li.append(b); $(s < 2 ? 'pA' : 'pB').append(li);
+  }
+  $('cards').replaceChildren(...CAST.map(model => {
+    const b = document.createElement('button'), at = vs.line.indexOf(model);
+    b.append(shotOf(model), NAMES[model], el('small', roleOf(at) || 'Not playing')); b.setAttribute('aria-pressed', String(at === vs.slot));
+    b.onclick = async () => {
+      if (vs.wait) return;
+      if (!models[model]) {
+        setWait(model); b.classList.add('wait'); cardNote(model, 'Loading 0%');
+        const ok = await fetchModel(model).then(() => true, e => console.warn('player not loaded', e));
+        if (vs.wait !== model) return; // left the screen meanwhile
+        setWait(null); b.classList.remove('wait');
+        if (!ok) return cardNote(model, 'Failed, try again');
+      }
+      if (at >= 0) vs.line[at] = vs.line[vs.slot];
+      vs.line[vs.slot] = model;
+      const next = seats[seats.indexOf(vs.slot) + 1]; if (next !== undefined) vs.slot = next; // on to the next position
+      setLineup(vs.line); renderPick();
+      (next === undefined ? $('vsStart') : $('cards').children[CAST.indexOf(vs.line[vs.slot])]).focus();
+    };
+    return b;
+  }));
+}
+function pickPlayers(mode) {
+  vs.mode = mode; vs.slot = 0; takeShots(); showMenu('pick'); renderPick(); $('cards').children[CAST.indexOf(vs.line[0])].focus();
+}
+$('vsSingles').addEventListener('click', () => pickPlayers('singles'));
+$('vsDoubles').addEventListener('click', () => pickPlayers('doubles'));
+$('vsStart').addEventListener('click', () => vs.wait || play());
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showMenu(b.dataset.back)));
 
 // ---------- live sessions: the lobby lists open games; the creator's screen runs the match ----------
 // Each screen's own state travels as room presence (no event topics, so every player may send):
@@ -1300,7 +1395,14 @@ const NET = { role: 'solo', lobby: null, user: null, room: null, code: '', mode:
 const SEATS = { singles: [0, 2], doubles: [0, 1, 2, 3] }, NEED = { singles: 2, doubles: 4 };
 const ARTIFACT_URL = 'https://claude.ai/artifact/Wn8jT5oW6pFTVE12pLpdzh'; // shortcut: the artifact can't read its own claude.ai address; update if the artifact moves
 const CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789', names = {};
-const showMenu = w => { $('menuMain').hidden = w !== 'main'; $('menuRoom').hidden = w !== 'room'; };
+const VIEWS = { main: 'menuMain', mode: 'menuMode', pick: 'menuPick', room: 'menuRoom' }, FIRST = { main: 'play', mode: 'vsDoubles', room: 'leaveBtn' };
+const showMenu = w => {
+  setWait(null);
+  for (const k in VIEWS) $(VIEWS[k]).hidden = k !== w;
+  $('introTitle').hidden = $('introSub').hidden = w === 'mode' || w === 'pick'; // those screens have their own title
+  setLineup(w === 'room' ? roster.map(r => r.model) : vs.line); // online, every screen must show the same characters
+  if (!$('intro').hidden && FIRST[w]) $(FIRST[w]).focus({ preventScroll: true });
+};
 const note = txt => { $('netNote').textContent = txt; };
 async function refreshNames(ids) {
   ids = ids.filter(id => id && !(id in names));
@@ -1323,11 +1425,11 @@ async function refreshNames(ids) {
     if (NET.code !== m[1].toLowerCase()) { if (NET.room) leaveSession(); setTimeout(() => joinSession(m[1]), 0); }
   };
   fromLink(); addEventListener('hashchange', fromLink);
-  const off = () => { $('netBox').hidden = true; note(web ? 'Friend play is unavailable right now. You can still play the computer.' : 'Sign in to Claude to play with friends. You can still play the computer.'); };
+  const off = () => { $('netBox').disabled = true; note(web ? 'Friend play is unavailable right now. You can still play the computer.' : 'Sign in to Claude to play with friends. You can still play the computer.'); };
   let offT = setTimeout(off, 6000); // signed-out visitors never connect
   room.onConnection(c => {
     clearTimeout(offT);
-    if (c && $('netBox').hidden) { $('netBox').hidden = false; note('Share the game link and your session code with friends.'); }
+    if (c && $('netBox').disabled) { $('netBox').disabled = false; note('Share the game link and your session code with friends.'); }
     else offT = setTimeout(off, 2500); // brief reconnects are normal
   }, off);
   room.onPeers(renderOpen, off);
@@ -1451,7 +1553,7 @@ function seatPlayers() {
 function startMatch() {
   seatPlayers(); NET.role = NET.host ? 'host' : 'client'; NET.msgSeq = null;
   newMatch(); G.msgSeq = 0; if (!NET.host) G.state = ''; // the creator's snapshot brings the toss and the first serve
-  $('intro').hidden = true; $('hint').style.opacity = 1;
+  $('help').close(); $('intro').hidden = true; $('hint').style.opacity = 1;
   if (NET.host) { NET.room.peers().forEach(p => NET.seqs[p.peer] = { t: +p.presence.tap?.s || 0, w: +p.presence.sw?.s || 0 }); setupServe(); }
   hud();
 }
@@ -1547,6 +1649,81 @@ out.material.fragmentShader = out.material.fragmentShader.replace(/}\s*$/, `
 }`);
 composer.addPass(out);
 
+// ---------- front end: while the menu is open no match runs; the players pose in a studio of their own ----------
+const studio = new THREE.Scene(), studioCam = new THREE.PerspectiveCamera(24, 1, 0.1, 50), backdrop = document.createElement('canvas');
+studio.environment = scene.environment; studio.environmentIntensity = 0.7;
+for (const [c, i, x, y, z] of [[0xfff0dc, 5, -2, 3, 6], [0xff9a4a, 5, 4, 3, -3], [0x6f8dff, 6, -4, 3, -3]]) { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); studio.add(l); } // key, two rims
+studio.add(new THREE.HemisphereLight(0xffffff, 0x4a5590, 1.6));
+const SPOTS = { 1: [[0, 0]], 2: [[-0.3, 0.3], [0.45, -0.5]], 4: [[-0.28, 0.5], [-0.62, -0.8], [0.4, 0.1], [0.98, -0.9]] }; // x, z by cast size
+const POSE = Object.fromEntries([['Right', -1], ['Left', 1]].flatMap(([k, x]) => [ // arms by the sides, legs straight; player frame, as in SHAPES
+  [k + 'Arm', [x * 0.2, -1, 0]], [k + 'ForeArm', [x * 0.1, -1, 0.12]], [k + 'Hand', [x * 0.02, -1, 0.1]], [k + 'UpLeg', [x * 0.06, -1, 0]], [k + 'Leg', [x * 0.03, -1, -0.03]]]));
+let cast = [0, 1], inMenu = false, castNew = true;
+const setCast = c => { if (c.join() !== cast.join()) { cast = c; castNew = true; } };
+function paintBackdrop(w, h) { // the slanted C of the CCPL mark, blown up behind the players
+  const c = backdrop.getContext('2d'), tall = h > w, u = tall ? w * 0.5 : h * 0.52, cx = tall ? w * 0.5 : w * 0.77, cy = tall ? h * 0.27 : h * 0.5;
+  backdrop.width = w; backdrop.height = h;
+  c.fillStyle = '#111838'; c.fillRect(0, 0, w, h);
+  c.translate(cx, cy); c.transform(1, 0, -0.21, 1, 0, 0);
+  [['#1c2654', 1], ['#111838', 0.84], ['#e8702a', 0.68], ['#111838', 0.5]].forEach(([f, k]) => { c.fillStyle = f; c.fillRect(-u * k * 1.1, -u * k, u * k * 2.2, u * k * 2); });
+  studio.background?.dispose(); studio.background = new THREE.CanvasTexture(backdrop); studio.background.colorSpace = THREE.SRGBColorSpace;
+}
+function posePlayer(p, dt) { // standing straight, no paddle
+  p.speed = 0; animate(p, dt, 0); p.m.pad.visible = false;
+  p.m.bones.Spine1.rotateX(-0.12); // undo the forward lean of the playing stance; above the waist, so the shorts stay under the shirt hem
+  for (const b in POSE) aim(p.m.bones[b], POSE[b], p.m.root.quaternion, 1);
+  for (const k of ['Right', 'Left']) { // turn each hand so the thumb points forward and the palm faces the thigh, half of it from the forearm
+    const hand = p.m.bones[k + 'Hand'], thumb = p.m.bones[k + 'HandThumb1']; if (!thumb) continue;
+    p.m.root.updateMatrixWorld(true);
+    const d = thumb.getWorldPosition(_v).sub(hand.getWorldPosition(_w)), a = Math.atan2(d.x, d.z), turn = Math.atan2(Math.sin(p.m.root.rotation.y - a), Math.cos(p.m.root.rotation.y - a)) / 2;
+    for (const b of [p.m.bones[k + 'ForeArm'], hand]) { // the hand follows its forearm, so each adds half
+      b.parent.getWorldQuaternion(_q); b.quaternion.premultiply(_p.copy(_q).invert().multiply(_d.setFromAxisAngle(_v.set(0, 1, 0), turn)).multiply(_q)); b.updateMatrixWorld(true);
+    }
+  }
+  for (const f of p.m.fingers) f.b.quaternion.copy(f.rest).multiply(_d.identity().slerp(f.curl, 0.25)); // hand relaxed, not gripping
+}
+function menuFrame(dt) {
+  const w = innerWidth, h = innerHeight, tall = h > w;
+  if (backdrop.width !== w || backdrop.height !== h) {
+    paintBackdrop(w, h); studioCam.aspect = w / h;
+    studioCam.setViewOffset(w, h, tall ? 0 : -w * 0.28, tall ? h * 0.23 : 0, w, h); // players right of the tiles, or above them on a phone
+    const cx = tall ? 0.1 : 0; studioCam.position.set(cx, 1.35, tall ? 10.5 : 5.2); studioCam.lookAt(cx, tall ? 1 : 1.12, 0);
+  }
+  if (!$('menuRoom').hidden) setCast(SEATS[NET.mode] || [0, 2]);
+  if (!$('menuPick').hidden) setCast(SEATS[vs.mode]);
+  players.forEach(p => {
+    const k = cast.indexOf(p.i), root = p.m.root; root.visible = k >= 0; if (k < 0) return;
+    const [x, z] = SPOTS[cast.length][k];
+    if (castNew) root.position.set(x + 0.5, 0, z);
+    root.position.x += (x - root.position.x) * Math.min(1, dt * 9); root.rotation.y = -x * 0.35;
+    posePlayer(p, dt);
+  });
+  castNew = false; renderer.render(studio, studioCam);
+}
+function switchScene(menu) {
+  inMenu = menu; castNew = true;
+  players.forEach(p => { (menu ? studio : scene).add(p.m.root); p.m.pad.visible = !menu; });
+  if (menu) ($('menuMain').hidden ? $('leaveBtn') : $('play')).focus({ preventScroll: true });
+}
+const focusables = () => [...$('intro').querySelectorAll('button, input, a')].filter(b => b.offsetParent && !b.matches(':disabled') && !b.closest('dialog'));
+function menuKey(e) { // arrows move to the nearest control that way; Enter and Space press it natively
+  const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], a = document.activeElement;
+  if (e.key === 'Escape' && !$('help').open) return [...document.querySelectorAll('[data-back]')].find(b => b.offsetParent)?.click();
+  if (!D || $('help').open || (a.id === 'codeIn' && a.value && D[0])) return;
+  e.preventDefault();
+  if (!focusables().includes(a)) return focusables()[0]?.focus();
+  const A = a.getBoundingClientRect(); let best = null, bd = Infinity;
+  for (const b of focusables()) {
+    const B = b.getBoundingClientRect(); if (b === a) continue;
+    const gap = D[0] ? (D[0] > 0 ? B.left - A.right : A.left - B.right) : (D[1] > 0 ? B.top - A.bottom : A.top - B.bottom); if (gap < -8) continue; // the focused tile is drawn slightly larger
+    const off = D[0] ? Math.max(0, B.top - A.bottom, A.top - B.bottom) : Math.max(0, B.left - A.right, A.left - B.right), mid = D[0] ? Math.abs(B.top - A.top) : Math.abs(B.left - A.left);
+    const d = gap + off * 4 + mid * 0.1; if (d < bd) { bd = d; best = b; }
+  }
+  best?.focus();
+}
+$('intro').addEventListener('focusin', e => { const c = e.target.dataset.cast; if (c) setCast(c.split(',').map(Number)); });
+$('intro').addEventListener('pointerover', e => { const t = e.target.closest('button.tile:enabled'); if (t && document.activeElement.id !== 'codeIn') t.focus({ preventScroll: true }); }); // one highlight, shared by mouse and keys
+$('helpBtn').addEventListener('click', () => $('help').showModal());
+
 // ---------- loop ----------
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -1604,11 +1781,12 @@ function frameTail(dt, bp) { // visuals, camera and render: shared by every scre
     resize.last !== mode && (resize.last = mode, resize());
   }
   crowd(clock.elapsedTime, dt); arenaTick(dt);
-  officials.forEach(m => m.mixer.update(dt));
   composer.render();
 }
 renderer.setAnimationLoop(() => {
-  const rdt = Math.min(clock.getDelta(), 0.05);
+  const rdt = Math.min(clock.getDelta(), 0.05), menu = !$('intro').hidden;
+  if (menu !== inMenu) switchScene(menu);
+  if (menu) return menuFrame(rdt);
   if (NET.role === 'client') { TS = clamp(+NET.snap?.g?.[7] || 1, 0.3, 1); const dt = rdt * TS; frameTail(dt, clientFrame(dt)); return; } // a session player's screen shows the creator's match, at its speed
   TS += ((slowWanted() ? SLOW : 1) - TS) * Math.min(1, rdt * 8);
   const dt = rdt * TS;
@@ -1714,8 +1892,9 @@ renderer.setAnimationLoop(() => {
 
 const start = d => {
   setCam(d?.cam || 'player'); resize(); setupServe();
+  composer.render(); // compile the court's shaders now, so the first match starts without a stall
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  setTimeout(addOfficials, 1500); setTimeout(addCrowd, 2500);
+  setTimeout(addCrowd, 2500);
 };
 window.claude?.hot?.snapshot(() => ({ cam: mode }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

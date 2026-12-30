@@ -878,8 +878,8 @@ function simulate(p, v, w, maxT, maxBounce) {
 function solveShot(p, tgt, angles, spin, margin) {
   const dx = tgt.x - p.x, dz = tgt.z - p.z, D = Math.hypot(dx, dz), ux = dx / D, uz = dz / D;
   const w = { x: uz * spin, y: 0, z: -ux * spin }; // spin > 0 is topspin
-  let fallback = null;
-  for (const deg of angles) {
+  let fallback = null, best = -Infinity;
+  for (const deg of [...angles, 38, 45, 52]) { // the steeper extras rescue low balls near the net, which no flat angle can clear
     const th = deg * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
     let lo = 1, hi = 34, v = null;
     for (let i = 0; i < 18; i++) {
@@ -889,7 +889,8 @@ function solveShot(p, tgt, angles, spin, margin) {
       if (d < D) lo = sp; else hi = sp;
     }
     const r = simulate(p, v, w, 4, 1);
-    fallback ??= { v, w };
+    const clear = r.netHit ? r.netClear - 1 : Number.isFinite(r.netClear) ? r.netClear : -9; // when nothing clears, keep the one that comes closest instead of the first tried
+    if (clear > best || !fallback) { best = clear; fallback = { v, w }; }
     if (!r.netHit && r.netClear >= margin && Math.hypot(v.x, v.y, v.z) < 30) return { v, w };
   }
   return fallback;
@@ -898,6 +899,8 @@ function solveShot(p, tgt, angles, spin, margin) {
   const s = solveShot({ x: 0, y: 0.8, z: 6 }, { x: 1, y: 0, z: -5 }, [4, 8, 12, 16, 20], 100, 0.1);
   const fb = simulate({ x: 0, y: 0.8, z: 6 }, s.v, s.w, 4, 1).firstBounce;
   console.assert(fb && Math.hypot(fb.x - 1, fb.z + 5) < 0.3, 'solveShot missed its target', fb);
+  const low = { x: 0, y: 0.12, z: 2.6 }, s2 = solveShot(low, { x: -2.17, z: -5.4 }, [3, 6, 9, 12, 15, 18, 22, 26, 32], 120, 0.04); // a speed-up off a ball near the floor by the kitchen
+  console.assert(!simulate(low, s2.v, s2.w, 4, 1).netHit, 'low drive still hits the net');
 }
 
 // ---------- sound: synthesized paddle pop and bounce ----------
@@ -1020,7 +1023,7 @@ function intoNet(p, tx) { // a mistimed ball that dies in the net: flat and low,
   const t = Math.abs(p.z) / 7, vz = -Math.sign(p.z) * 7, vx = (tx * 0.3 - p.x) / Math.max(t, 0.1) * 0.5;
   return { v: { x: vx, y: (rnd(0.25, 0.6) - p.y + 4.9 * t * t) / t, z: vz }, w: { x: 0, y: 0, z: 0 } };
 }
-function hit(pl, kind, aimX, err, depth = null, fast = false, noise = 1) { // depth 0..1 within the shot's range, from the swipe; noise 0 = lands exactly on the aim
+function hit(pl, kind, aimX, err, depth = null, fast = false, noise = 1, slope = null) { // depth 0..1 within the shot's range, from the swipe; noise 0 = lands exactly on the aim; slope: a swiped direction
   const p = ballBody.translation(), S = SHOTS[kind], o = -pl.side;
   let tx = THREE.MathUtils.clamp(aimX + gauss() * ((fast ? 0.08 : 0.25) * noise + err), -CW / 2 + 0.25, CW / 2 - 0.25);
   if (kind === 'pop') tx = (Math.sign(aimX) || (Math.random() < 0.5 ? -1 : 1)) * rnd(1, CW / 2 - 0.4); // never straight down the middle
@@ -1028,8 +1031,10 @@ function hit(pl, kind, aimX, err, depth = null, fast = false, noise = 1) { // de
   if (kind === 'serve') tx = -G.serverX * THREE.MathUtils.clamp(Math.abs(aimX) || rnd(0.8, 2.2), 0.4, CW / 2 - 0.3);
   const dz = !S ? 0 : depth === null ? rnd(...S.depth) : THREE.MathUtils.lerp(S.depth[0], S.depth[1], depth);
   const tz = o * (dz + gauss() * err * 0.6);
+  const swiped = slope !== null && kind !== 'serve'; // a swiped shot always travels along the swipe; timing only changes its depth and pace
+  if (swiped) tx = THREE.MathUtils.clamp(p.x + slope * Math.abs(tz - p.z), -CW / 2 + 0.25, CW / 2 - 0.25);
   const sol = kind === 'net' ? intoNet(p, tx) : solveShot({ x: p.x, y: p.y, z: p.z }, { x: tx, z: tz }, S.angles, S.spin, S.margin * (fast ? 0.5 : 1));
-  const k = 1 + gauss() * (0.012 * noise + err * 0.03), yaw = gauss() * (0.008 * noise + err * 0.02);
+  const k = 1 + gauss() * (0.012 * noise + err * 0.03), yaw = swiped ? 0 : gauss() * (0.008 * noise + err * 0.02);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   ballBody.setGravityScale(1, true);
   ballBody.setLinvel({ x: (sol.v.x * c - sol.v.z * s) * k, y: sol.v.y * k, z: (sol.v.x * s + sol.v.z * c) * k }, true);
@@ -1110,14 +1115,14 @@ function basePos(q) {
 
 // ---------- input: keyboard + touch ----------
 const keys = new Set();
-const pressHit = kind => localInput({ sw: [inputDir()[0] * 2.2 * me.side, kind] });
+const pressHit = kind => localInput({ sw: [inputDir()[0] * 0.3 * me.side, kind] });
 const clamp = THREE.MathUtils.clamp;
 // an input from this screen or, in a session, from a player's screen: tap = run to a spot, sw = a swing
 function applyInput(pl, a) {
   if (a.tap && G.state === 'rally' && Number.isFinite(a.tap[0]) && Number.isFinite(a.tap[1]))
     pl.tap = new THREE.Vector2(clamp(a.tap[0], -5.6, 5.6), pl.side > 0 ? clamp(a.tap[1], 0.35, 10) : clamp(a.tap[1], -10, -0.35));
   if (a.sw && Number.isFinite(a.sw[0]) && ['drive', 'drop', 'soft', 'lob'].includes(a.sw[1])) {
-    pl.aim = clamp(a.sw[0], -2.6, 2.6); pl.hitKind = a.sw[1];
+    pl.aim = clamp(a.sw[0], -1.5, 1.5); pl.hitKind = a.sw[1];
     pl.hitDepth = Number.isFinite(a.sw[2]) ? clamp(a.sw[2], 0, 1) : null;
     pl.hitQ = ['perfect', 'early', 'late'].includes(a.sw[3]) ? a.sw[3] : '';
     pl.hitBuf = Number.isFinite(a.sw[4]) ? clamp(a.sw[4], 0.2, 1.6) : 0.55; // an early swipe waits for the ball
@@ -1149,7 +1154,22 @@ function readSwipe(x, y, ts) {
   const speed = len / Math.max(1, ts - t0), d = clamp(len / (innerHeight * 0.42), 0, 1); // px per ms; swipe length as a share of the screen
   const kind = d < 0.33 ? 'drop' : speed > 1.1 ? 'drive' : d > 0.6 ? 'lob' : 'drop';
   const depth = kind === 'drop' ? clamp(d / 0.33, 0, 1) * (d < 0.33 ? 1 : 0.6) : clamp((d - 0.33) / 0.67, 0, 1);
-  return { aim: clamp(dx / (innerWidth * 0.3), -1, 1) * 2.6 * me.side, kind, depth }; // screen-right is world -x from the far end
+  const S = SHOTS[kind === 'drop' ? 'dink' : G.shot === 1 ? 'return' : kind]; // same table the hit uses: a drive or lob off the serve is a return
+  const tz = -me.side * THREE.MathUtils.lerp(S.depth[0], S.depth[1], depth);
+  return { aim: swipeSlope(dx, dy, tz), kind, depth, tz };
+}
+// the swipe's direction on screen, followed from your player out to the target depth: the ball goes where the swipe points on the court
+const _sp = new THREE.Vector3(), _sr = new THREE.Raycaster(), _sg = new THREE.Vector3(), _ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function swipeSlope(dx, dy, tz) {
+  _sp.set(me.pos.x, 0, me.pos.y).project(camera);
+  const l = Math.hypot(dx / innerWidth, dy / innerHeight), ux = dx / innerWidth / l, uy = -dy / innerHeight / l; // screen direction, in view units
+  let lo = 0, hi = 4, x = me.pos.x;
+  for (let i = 0; i < 24; i++) {
+    const t = (lo + hi) / 2; _sr.setFromCamera({ x: _sp.x + ux * t, y: _sp.y + uy * t }, camera);
+    const g = _sr.ray.intersectPlane(_ground, _sg);
+    if (!g || (_sg.z - tz) * me.side < 0) hi = t; else { lo = t; x = _sg.x; } // past the target depth (or the horizon): come back
+  }
+  return clamp((x - me.pos.x) / Math.max(0.5, Math.abs(tz - me.pos.y)), -1.5, 1.5);
 }
 const AIM_COL = { drive: 0xff7a1a, drop: 0x5ad1ff, lob: 0xffe14a };
 const reachDisc = new THREE.Mesh(new THREE.RingGeometry(0.02, STRETCH, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, depthWrite: false }));
@@ -1173,8 +1193,7 @@ $('c').addEventListener('pointermove', e => {
   const s = G.human && readSwipe(e.clientX, e.clientY, e.timeStamp);
   aimMark.visible = riskDisc.visible = !!s && G.state !== 'serve';
   if (aimMark.visible) { // where the shot will land on the far court
-    const S = SHOTS[s.kind === 'drop' ? 'dink' : s.kind];
-    aimMark.position.set(clamp(s.aim, -CW / 2 + 0.25, CW / 2 - 0.25), 0.014, -me.side * THREE.MathUtils.lerp(S.depth[0], S.depth[1], s.depth));
+    aimMark.position.set(clamp(me.pos.x + s.aim * Math.abs(s.tz - me.pos.y), -CW / 2 + 0.25, CW / 2 - 0.25), 0.014, s.tz);
     aimMark.material.color.setHex(AIM_COL[s.kind]);
     riskDisc.position.set(aimMark.position.x, 0.013, aimMark.position.z); riskDisc.scale.setScalar(s.kind === 'drive' ? 0.75 : 0.55); // roughly the shot's scatter
     riskMat.uniforms.side.value = me.side; riskMat.uniforms.col.value.setHex(AIM_COL[s.kind]);
@@ -1878,8 +1897,8 @@ renderer.setAnimationLoop(() => {
           const n = 1 - (pl.hitAcc ?? 0.75); // scatter shrinks to nothing as the release reaches green
           const err = pop ? 0.1 : (Math.max(0, Math.abs(Math.min(d, REACH) - 0.55) - 0.2) * 1.5 + 0.6) * n; // a perfect stretch plays the shot you swiped
           if (pop) { const r = Math.random(), mk = r < 0.6 ? 'pop' : r < 0.8 ? 'net' : 'out'; // a mistake: pop up, net, or long/wide
-            pl.hitBuf = 0; hit(pl, mk, pl.aim ?? 0, err, stretch && mk === 'pop' ? 0.2 : null); pl.aim = null; }
-          else { pl.hitBuf = 0; if (stretch) pl.stretchHit = (pl.stretchHit || 0) + 1; hit(pl, kind, (pl.aim ?? 0) + gauss() * 0.4 * n, err, kind === 'smash' ? null : pl.hitDepth ?? null, perfect, n); pl.aim = null; }
+            pl.hitBuf = 0; hit(pl, mk, 0, err, stretch && mk === 'pop' ? 0.2 : null, false, 1, pl.aim ?? 0); pl.aim = null; }
+          else { pl.hitBuf = 0; if (stretch) pl.stretchHit = (pl.stretchHit || 0) + 1; hit(pl, kind, 0, err, kind === 'smash' ? null : pl.hitDepth ?? null, perfect, n, pl.aim ?? 0); pl.aim = null; }
         }
       } else if (pl.plan && !pl.plan.letGo && G.needBounce !== pl.team && !(G.bounces === 0 && inKitchen(pl.pos.y))
         && (bp.y > 0.35 || (G.bounces === 1 && ballBody.linvel().y < 0))) { // wait for a good contact height unless it is about to bounce twice

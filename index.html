@@ -577,6 +577,7 @@ const BASE = ['p150', 'p152', 'nikhil', 'p153']; // the default line-up; the oth
 const [motion, strokeJson, ...base] = await Promise.all([
   fetch('motion.json').then(r => r.json()), fetch('strokes.json').then(r => r.json()), ...BASE.map(k => loadBody(k + '.json', prog(k))),
 ]);
+const LEFTY = new Set(['sreekar']); // left-handed players
 const xbotClips = motion.clips.map(j => THREE.AnimationClip.parse(j));
 // forehand, backhand, overhead cut from the tennis mocap; contact = seconds from clip start to ball strike
 const strokes = Object.fromEntries(strokeJson.map(j => [j.name, Object.assign(THREE.AnimationClip.parse(j), { contact: j.contact - 0.08 })]));
@@ -619,16 +620,18 @@ BASE.forEach((k, i) => addModel(k, base[i]));
 // ready position: both hands in front at chest height, paddle head up, elbows bent and relaxed
 const ARM = { up: [-0.12, -0.9, 0.35], fore: [0.55, 0.05, 0.85], hand: [0.35, 0.8, 0.45] };
 const ARM_L = { up: [0.12, -0.9, 0.35], fore: [-0.6, 0.1, 0.8], hand: [-0.45, 0.35, 0.8] }; // free hand cradles the throat
-const _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _d = new THREE.Quaternion(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _d = new THREE.Quaternion(), _r = new THREE.Quaternion(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
+// a bone's rotation in its player's own frame; a left-hander's body is drawn mirrored (root.scale.x = -1), and this undoes the mirror so his right-handed swing plays on the left
+const rel = (b, yawQ, out) => { b.getWorldQuaternion(out).premultiply(_r.copy(yawQ).invert()); if (b.matrixWorld.determinant() < 0) { out.y = -out.y; out.z = -out.z; } return out; };
 function aim(bone, dir, yawQ, k) {
   bone.updateWorldMatrix(true, false);
-  bone.getWorldQuaternion(_q);
+  rel(bone, yawQ, _q);
   bone.userData.axis ??= bone.children.find(c => c.isBone).position.clone().normalize();
   _v.copy(bone.userData.axis).applyQuaternion(_q);
-  _w.fromArray(dir).normalize().applyQuaternion(yawQ);
+  _w.fromArray(dir).normalize();
   _d.setFromUnitVectors(_v, _w); _d.slerp(_p.identity(), 1 - k);
   _q.premultiply(_d);
-  bone.parent.getWorldQuaternion(_p).invert();
+  rel(bone.parent, yawQ, _p).invert();
   bone.quaternion.copy(_p.multiply(_q));
 }
 // team-coloured light along the silhouette, strongest from above, like arena rim lights (rimLight term from gokayfem/shader-skills, MIT)
@@ -651,6 +654,7 @@ function makePlayer(o) {
     if (n.isSkinnedMesh) {
       n.castShadow = n.receiveShadow = true; n.frustumCulled = false;
       if (o.paddle) n.material = edgeLit(n.material, o.paddle, 1.3);
+  if (LEFTY.has(o.model)) root.scale.x = -1; // his file holds his mirror image, so he shows the right way round with the paddle in his left hand
     }
     if (n.isBone) bones[n.name.replace('mixamorig', '')] = n;
   });
@@ -1041,7 +1045,7 @@ function hit(pl, kind, aimX, err, depth = null, fast = false, noise = 1, slope =
   ballBody.setAngvel(sol.w, true);
   // soft shot from the kitchen is a dink, from further back a third-shot drop
   const shape = kind === 'serve' ? 'serve' : kind === 'pop' || kind === 'net' ? 'drop' : kind !== 'dink' ? 'drive' : Math.abs(pl.pos.y) > KIT + 1 ? 'drop' : 'dink';
-  const side = (p.x - pl.pos.x) * -pl.side > 0.05 ? 'back' : 'fore';
+  const side = (p.x - pl.pos.x) * -pl.side * (LEFTY.has(pl.model) ? -1 : 1) > 0.05 ? 'back' : 'fore';
   if (kind !== 'serve') stroke(pl, kind === 'smash' ? 'over' : side, shape); // ball on the player's left → backhand
   pl.shotName = shotName(kind, shape, side, G.bounces === 0 && G.shot > 1); pl.shotSeq = (pl.shotSeq || 0) + 1; showTag(pl);
   G.kmh = Math.round(Math.hypot(ballBody.linvel().x, ballBody.linvel().y, ballBody.linvel().z) * 3.6); showKmh(G.kmh);
@@ -1338,8 +1342,8 @@ $('play').addEventListener('click', () => showMenu('mode'));
 
 // ---------- player select, for matches against the computer ----------
 const vs = { mode: 'doubles', line: roster.map(r => r.model), slot: 0, wait: null }; // slot: the seat being filled; line covers all four seats; picking someone already seated swaps the two; wait: the character being downloaded
-const NAMES = { p150: 'Vivek', nikhil: 'Nikhil', p152: 'Dhruva', p153: 'Sam', vijaytej: 'Vijaytej', karunesh: 'Karunesh', heman: 'Heman' }, CAST = ['p150', 'p152', 'nikhil', 'p153', 'vijaytej', 'karunesh', 'heman'], shots = {};
-const EXTRA = { vijaytej: 5695419, karunesh: 5031747, heman: 6264091 }, pending = {}; // characters downloaded only when picked: file size in bytes (a compressed response hides it); their card portraits are saved pictures
+const NAMES = { p150: 'Vivek', nikhil: 'Nikhil', p152: 'Dhruva', p153: 'Sam', vijaytej: 'Vijaytej', karunesh: 'Karunesh', heman: 'Heman', sreekar: 'Sreekar' }, CAST = ['p150', 'p152', 'nikhil', 'p153', 'vijaytej', 'karunesh', 'heman', 'sreekar'], shots = {};
+const EXTRA = { vijaytej: 5695419, karunesh: 5031747, heman: 6264091, sreekar: 6050099 }, pending = {}; // characters downloaded only when picked: file size in bytes (a compressed response hides it); their card portraits are saved pictures
 for (const k in EXTRA) { shots[k] = new Image(); shots[k].src = k + '.jpg'; }
 const cardNote = (model, text) => { const c = $('cards').children[CAST.indexOf(model)]; if (c) c.querySelector('small').textContent = text; };
 const fetchModel = model => pending[model] ??= loadBody(model + '.json', e => { if (vs.wait === model) cardNote(model, `Loading ${Math.min(99, Math.floor(e.loaded / EXTRA[model] * 100))}%`); })
@@ -1696,7 +1700,7 @@ function posePlayer(p, dt) { // standing straight, no paddle
     p.m.root.updateMatrixWorld(true);
     const d = thumb.getWorldPosition(_v).sub(hand.getWorldPosition(_w)), a = Math.atan2(d.x, d.z), turn = Math.atan2(Math.sin(p.m.root.rotation.y - a), Math.cos(p.m.root.rotation.y - a)) / 2;
     for (const b of [p.m.bones[k + 'ForeArm'], hand]) { // the hand follows its forearm, so each adds half
-      b.parent.getWorldQuaternion(_q); b.quaternion.premultiply(_p.copy(_q).invert().multiply(_d.setFromAxisAngle(_v.set(0, 1, 0), turn)).multiply(_q)); b.updateMatrixWorld(true);
+      rel(b.parent, p.m.root.quaternion, _q); b.quaternion.premultiply(_p.copy(_q).invert().multiply(_d.setFromAxisAngle(_v.set(0, 1, 0), p.m.root.scale.x < 0 ? -turn : turn)).multiply(_q)); b.updateMatrixWorld(true);
     }
   }
   for (const f of p.m.fingers) f.b.quaternion.copy(f.rest).multiply(_d.identity().slerp(f.curl, 0.25)); // hand relaxed, not gripping
